@@ -3,6 +3,7 @@ interface Env {
 }
 
 const SITE = 'geekofio.com';
+const HSTS = 'max-age=31536000';
 
 export default {
   fetch(request: Request, env: Env): Response | Promise<Response> {
@@ -11,7 +12,10 @@ export default {
     if (www || (url.hostname === SITE && url.protocol === 'http:')) {
       url.hostname = SITE;
       url.protocol = 'https:';
-      return Response.redirect(url.toString(), 301);
+      return new Response(null, {
+        status: 301,
+        headers: { Location: url.toString(), 'Strict-Transport-Security': HSTS },
+      });
     }
     if (url.pathname === '/api/health') return Response.json({ ok: true });
     if (url.pathname.startsWith('/api/')) {

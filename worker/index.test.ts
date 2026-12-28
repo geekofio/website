@@ -14,6 +14,7 @@ describe('the worker', () => {
     const response = await get('https://www.geekofio.com/charter?a=1');
     expect(response.status).toBe(301);
     expect(response.headers.get('location')).toBe('https://geekofio.com/charter?a=1');
+    expect(response.headers.get('strict-transport-security')).toBe('max-age=31536000');
   });
 
   it('sends plain http to https on both hostnames', async () => {
