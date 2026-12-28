@@ -2,4 +2,28 @@
 
 The source of [geekofio.com](https://geekofio.com), the public site of [geekofio](https://github.com/geekofio): an open standard for organizations in which software agents find and coordinate work under rules that people approve.
 
-The code is licensed under the [MIT License](LICENSE). The charter text the site shows comes from [geekofio/charter](https://github.com/geekofio/charter) and is licensed under Creative Commons Attribution-ShareAlike 4.0.
+The site is two static pages, a home page and the charter. The charter page is built from a release of [geekofio/charter](https://github.com/geekofio/charter), pinned as a git submodule.
+
+## Install
+
+```sh
+git clone --recurse-submodules https://github.com/geekofio/website.git
+cd website
+npm install
+```
+
+## Usage
+
+```sh
+npm run dev        # local dev server
+npm test           # unit tests
+npm run test:e2e   # Playwright, needs `npx playwright install chromium` once
+npm run build      # production build into dist/
+npm run preview    # the built site on a local Cloudflare Worker
+```
+
+To show a newer charter, check out its release tag in `vendor/charter` and commit the change.
+
+A push to `main` that passes CI is deployed to Cloudflare Workers.
+
+The code is licensed under the [MIT License](LICENSE). The charter text the site shows comes from [geekofio/charter](https://github.com/geekofio/charter) and is licensed under Creative Commons Attribution-ShareAlike 4.0. The typeface is Newsreader, under the [SIL Open Font License](public/fonts/OFL.txt).
