@@ -28,6 +28,17 @@ test('the home page says what geekofio is and leads to the charter', async ({ pa
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('geekofio charter');
 });
 
+test('the reading column sits in the middle of the page', async ({ page }) => {
+  await page.goto('/');
+  const width = page.viewportSize()?.width ?? 0;
+  for (const part of ['header.site', 'main', 'footer.site']) {
+    const box = await page.locator(part).boundingBox();
+    expect(box, part).not.toBeNull();
+    if (!box) continue;
+    expect(Math.abs(box.x - (width - box.x - box.width)), part).toBeLessThanOrEqual(1);
+  }
+});
+
 test('the home page in a dark colour scheme', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto('/');
