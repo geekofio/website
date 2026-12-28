@@ -84,6 +84,7 @@ test('pages carry a content security policy and the health check answers', async
   const home = await request.get('/');
   expect(home.headers()['content-security-policy']).toContain("default-src 'none'");
   expect(home.headers()['x-content-type-options']).toBe('nosniff');
+  expect(home.headers()['strict-transport-security']).toBe('max-age=31536000');
   const health = await request.get('/api/health');
   expect(await health.json()).toEqual({ ok: true });
 });
