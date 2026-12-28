@@ -1,6 +1,20 @@
+interface Env {
+  ASSETS: Fetcher;
+}
+
+const SITE = 'geekofio.com';
+
 export default {
-  fetch(request: Request): Response {
-    if (new URL(request.url).pathname === '/api/health') return Response.json({ ok: true });
-    return Response.json({ error: 'not found' }, { status: 404 });
+  fetch(request: Request, env: Env): Response | Promise<Response> {
+    const url = new URL(request.url);
+    if (url.hostname === `www.${SITE}`) {
+      url.hostname = SITE;
+      return Response.redirect(url.toString(), 301);
+    }
+    if (url.pathname === '/api/health') return Response.json({ ok: true });
+    if (url.pathname.startsWith('/api/')) {
+      return Response.json({ error: 'not found' }, { status: 404 });
+    }
+    return env.ASSETS.fetch(request);
   },
-} satisfies ExportedHandler;
+} satisfies ExportedHandler<Env>;
