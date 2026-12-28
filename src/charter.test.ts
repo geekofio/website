@@ -58,6 +58,13 @@ describe('renderCharter', () => {
     expect(html).toContain('One &lt;two&gt; &amp; three.');
   });
 
+  it('renders inline markup in a heading', () => {
+    const marked = renderCharter(`${sample}\n### 2.1 The \`gateway\` & *more*\n`);
+    expect(marked).toContain(
+      '<h3 id="2.1"><a class="num" href="#2.1">2.1</a> The <code>gateway</code> &amp; <em>more</em></h3>',
+    );
+  });
+
   it('refuses two headings with the same anchor', () => {
     expect(() => renderCharter(`${sample}\n### 1.1 Again\n`)).toThrow(/share #1\.1/);
   });
@@ -75,6 +82,33 @@ describe('the pinned charter', () => {
     const numbers = [...source.matchAll(/^#{2,4} (\d+\.\d+) /gm)].map((m) => m[1]);
     expect(numbers.length).toBeGreaterThan(20);
     for (const n of numbers) expect(html).toContain(`id="${n}"`);
+  });
+
+  it('carries every line, list item and table cell of the source', () => {
+    const text = html
+      .replace(/<nav class="layers".*?<\/nav>/s, '')
+      .replace(/<\/?(a|span|code|em|strong)\b[^>]*>/g, '')
+      .replace(/<[^>]+>/g, ' ')
+      .replaceAll('&lt;', '<')
+      .replaceAll('&gt;', '>')
+      .replaceAll('&quot;', '"')
+      .replaceAll('&#39;', "'")
+      .replaceAll('&amp;', '&')
+      .replace(/\s+/g, ' ');
+    const pieces = source
+      .split('\n')
+      .filter((line) => line.trim() !== '' && !/^\|[-| ]+\|$/.test(line))
+      .flatMap((line) => (line.startsWith('|') ? line.split('|') : [line]))
+      .map((piece) =>
+        piece
+          .replace(/^#+ /, '')
+          .replace(/^(-|\d+\.) /, '')
+          .replace(/\s+/g, ' ')
+          .trim(),
+      )
+      .filter((piece) => piece !== '');
+    expect(pieces.length).toBeGreaterThan(150);
+    for (const piece of pieces) expect(text).toContain(piece);
   });
 
   it('has five layers', () => {
