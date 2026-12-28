@@ -24,6 +24,6 @@ npm run preview    # the built site on a local Cloudflare Worker
 
 To show a newer charter, check out its release tag in `vendor/charter` and commit the change.
 
-A push to `main` that passes CI is deployed to Cloudflare Workers.
+The newest commit on `main` is deployed to Cloudflare Workers once it passes CI.
 
 The code is licensed under the [MIT License](LICENSE). The charter text the site shows comes from [geekofio/charter](https://github.com/geekofio/charter) and is licensed under Creative Commons Attribution-ShareAlike 4.0. The typeface is Newsreader, under the [SIL Open Font License](public/fonts/OFL.txt).
