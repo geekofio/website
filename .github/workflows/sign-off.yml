@@ -1,0 +1,36 @@
+name: sign-off
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+
+permissions:
+  pull-requests: read
+
+jobs:
+  signoff:
+    runs-on: ubuntu-latest
+    steps:
+      - name: require a sign-off on every commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          # Only a branch in this repository can be a release branch; a fork can use any name.
+          if [ "$HEAD_REPO" = "$GITHUB_REPOSITORY" ] && [ "${HEAD_REF#release-please--}" != "$HEAD_REF" ]; then
+            echo "release commits are generated"
+            exit 0
+          fi
+          missing=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/commits" --paginate --jq '
+            .[]
+            | select((.parents | length) < 2)
+            | select(.commit.message | split("\n") | any(test("^Signed-off-by: .+ <.+@.+>\\s*$")) | not)
+            | .sha[0:7] + " " + (.commit.message | split("\n")[0])')
+          if [ -n "$missing" ]; then
+            echo "These commits have no Signed-off-by line. Add one with git commit -s:"
+            echo "$missing"
+            exit 1
+          fi
+          echo "every commit is signed off"
