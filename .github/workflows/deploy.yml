@@ -61,7 +61,7 @@ jobs:
             export CLOUDFLARE_ACCOUNT_ID="$ACCOUNT_ID"
           fi
           npx wrangler deploy | tee deploy.log
-          url=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' deploy.log | head -n 1)
+          url=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' deploy.log | head -n 1 || true)
           [ -n "$url" ] || { echo "::error::wrangler printed no workers.dev address"; exit 1; }
           echo "url=$url" >> "$GITHUB_OUTPUT"
       - name: smoke
