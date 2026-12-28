@@ -13,7 +13,6 @@
   --rule: #c9c1b1;
   --serif: 'Newsreader', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
   --column: 34rem;
-  --gutter: clamp(1.25rem, 9vw, 11rem);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -36,7 +35,7 @@ html {
 
 body {
   margin: 0;
-  padding: 0 var(--gutter);
+  padding: 0 1.25rem;
   background: var(--paper);
   color: var(--ink);
   font-family: var(--serif);
@@ -50,6 +49,7 @@ header.site,
 main,
 footer.site {
   max-width: var(--column);
+  margin-inline: auto;
 }
 
 a {
