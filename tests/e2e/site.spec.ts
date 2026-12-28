@@ -30,11 +30,13 @@ test('the home page says what geekofio is and leads to the charter', async ({ pa
 
 test('the reading column sits in the middle of the page', async ({ page }) => {
   await page.goto('/');
-  const box = await page.locator('main').boundingBox();
   const width = page.viewportSize()?.width ?? 0;
-  expect(box).not.toBeNull();
-  if (!box) return;
-  expect(Math.abs(box.x - (width - box.x - box.width))).toBeLessThanOrEqual(1);
+  for (const part of ['header.site', 'main', 'footer.site']) {
+    const box = await page.locator(part).boundingBox();
+    expect(box, part).not.toBeNull();
+    if (!box) continue;
+    expect(Math.abs(box.x - (width - box.x - box.width)), part).toBeLessThanOrEqual(1);
+  }
 });
 
 test('the home page in a dark colour scheme', async ({ page }) => {
