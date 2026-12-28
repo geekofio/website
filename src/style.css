@@ -1,0 +1,277 @@
+@font-face {
+  font-family: 'Newsreader';
+  src: url('/fonts/newsreader-latin.woff2') format('woff2');
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light dark;
+  --paper: #f4efe6;
+  --ink: #1b1a17;
+  --ink-soft: #625c51;
+  --rule: #c9c1b1;
+  --serif: 'Newsreader', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  --column: 34rem;
+  --gutter: clamp(1.25rem, 9vw, 11rem);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #161513;
+    --ink: #ebe5d9;
+    --ink-soft: #a29b8d;
+    --rule: #3a3731;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-padding-top: 1.5rem;
+}
+
+body {
+  margin: 0;
+  padding: 0 var(--gutter);
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: 1.25rem;
+  line-height: 1.6;
+  font-optical-sizing: auto;
+  text-rendering: optimizeLegibility;
+}
+
+header.site,
+main,
+footer.site {
+  max-width: var(--column);
+}
+
+a {
+  color: inherit;
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}
+
+a:hover {
+  text-decoration-thickness: 2px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+hr {
+  border: 0;
+  border-top: 1px solid var(--rule);
+  margin: 2.5rem 0;
+}
+
+header.site {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  column-gap: 1.5rem;
+  padding-top: 1.5rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+header.site a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration-line: none;
+}
+
+header.site a:hover,
+header.site a[aria-current='page'] {
+  text-decoration-line: underline;
+}
+
+header.site .wordmark {
+  font-size: 1.4rem;
+  font-weight: 600;
+}
+
+header.site .wordmark[aria-current='page'] {
+  text-decoration-line: none;
+}
+
+header.site nav {
+  display: flex;
+  gap: 1.5rem;
+  font-size: 1.05rem;
+}
+
+main {
+  padding: clamp(3rem, 12vh, 7rem) 0 4rem;
+}
+
+h1 {
+  margin: 0 0 2rem;
+  font-size: clamp(1.9rem, 1.2rem + 3vw, 2.5rem);
+  font-weight: 500;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+h2 {
+  margin: 0 0 1rem;
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+h3 {
+  margin: 2.25rem 0 0.5rem;
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+p,
+ol,
+ul {
+  margin: 0 0 1.25rem;
+}
+
+ol,
+ul {
+  padding-left: 1.5rem;
+}
+
+li {
+  margin-bottom: 0.4rem;
+}
+
+footer.site {
+  padding: 1.5rem 0 3rem;
+  border-top: 1px solid var(--rule);
+  color: var(--ink-soft);
+  font-size: 1rem;
+}
+
+footer.site p {
+  margin: 0 0 0.75rem;
+}
+
+footer.site a {
+  padding: 0.75rem 0;
+}
+
+.charter h2 {
+  margin-top: 3.5rem;
+  padding-top: 2.5rem;
+  border-top: 1px solid var(--rule);
+  font-size: 1.75rem;
+}
+
+.charter h2 .num {
+  display: block;
+  margin-bottom: 0.25rem;
+  color: var(--ink-soft);
+  font-size: 1rem;
+  font-weight: 500;
+  font-variant-caps: all-small-caps;
+  letter-spacing: 0.08em;
+}
+
+.charter h2 .sep {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.charter h3 .num {
+  margin-right: 0.35em;
+  color: var(--ink-soft);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.charter .num {
+  text-decoration-line: none;
+}
+
+.charter .num:hover {
+  text-decoration-line: underline;
+}
+
+.charter h1 + p {
+  color: var(--ink-soft);
+}
+
+.layers {
+  margin: 2.5rem 0 0;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--rule);
+}
+
+.layers ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.layers li {
+  margin: 0;
+}
+
+.layers a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-right: 0.5em;
+  font-variant-caps: all-small-caps;
+  letter-spacing: 0.08em;
+}
+
+.table {
+  margin: 0 0 1.5rem;
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 1rem;
+  line-height: 1.45;
+}
+
+th,
+td {
+  padding: 0.6rem 1rem 0.6rem 0;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+  vertical-align: top;
+}
+
+th {
+  color: var(--ink-soft);
+  font-weight: 500;
+  font-variant-caps: all-small-caps;
+  letter-spacing: 0.06em;
+}
+
+th:last-child,
+td:last-child {
+  padding-right: 0;
+}
+
+@media (max-width: 30rem) {
+  td,
+  th {
+    min-width: 7.5rem;
+  }
+}
