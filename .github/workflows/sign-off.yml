@@ -1,8 +1,9 @@
 name: sign-off
 
+# This runs the base branch's copy with the base repository's token, so it must never check out or run the pull request's code.
 on:
-  pull_request:
-    types: [opened, reopened, synchronize]
+  pull_request_target:
+    types: [opened, reopened, synchronize, edited]
 
 permissions:
   pull-requests: read
@@ -22,6 +23,11 @@ jobs:
           if [ "$HEAD_REPO" = "$GITHUB_REPOSITORY" ] && [ "${HEAD_REF#release-please--}" != "$HEAD_REF" ]; then
             echo "release commits are generated"
             exit 0
+          fi
+          count=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .commits)
+          if [ "$count" -gt 250 ]; then
+            echo "This pull request has $count commits, and only the first 250 can be listed. Split it."
+            exit 1
           fi
           missing=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/commits" --paginate --jq '
             .[]
