@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import worker from './index';
 
 const env = {
-  ASSETS: { fetch: () => Promise.resolve(new Response('asset')) },
+  ASSETS: { fetch: (request: Request) => Promise.resolve(new Response(request.url)) },
 } as unknown as Parameters<typeof worker.fetch>[1];
 
 async function get(url: string): Promise<Response> {
@@ -14,6 +14,19 @@ describe('the worker', () => {
     const response = await get('https://www.geekofio.com/charter?a=1');
     expect(response.status).toBe(301);
     expect(response.headers.get('location')).toBe('https://geekofio.com/charter?a=1');
+  });
+
+  it('sends plain http to https on both hostnames', async () => {
+    for (const host of ['geekofio.com', 'www.geekofio.com']) {
+      const response = await get(`http://${host}/charter?a=1`);
+      expect(response.status).toBe(301);
+      expect(response.headers.get('location')).toBe('https://geekofio.com/charter?a=1');
+    }
+  });
+
+  it('leaves plain http alone on any other hostname', async () => {
+    const response = await get('http://127.0.0.1:8787/charter');
+    expect(await response.text()).toBe('http://127.0.0.1:8787/charter');
   });
 
   it('redirects www before anything else', async () => {
@@ -34,6 +47,6 @@ describe('the worker', () => {
 
   it('serves every other path from the assets', async () => {
     const response = await get('https://geekofio.com/charter');
-    expect(await response.text()).toBe('asset');
+    expect(await response.text()).toBe('https://geekofio.com/charter');
   });
 });
