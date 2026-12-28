@@ -18,7 +18,9 @@ jobs:
        github.event.workflow_run.event == 'push' &&
        github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
-    environment: production
+    environment:
+      name: production
+      url: https://geekofio.com
     concurrency:
       group: deploy
       cancel-in-progress: false
@@ -46,7 +48,6 @@ jobs:
       - run: npm run build
         if: env.CURRENT == '1'
       - name: deploy
-        id: deploy
         if: env.CURRENT == '1'
         shell: bash
         env:
@@ -60,15 +61,13 @@ jobs:
           if [ -n "$ACCOUNT_ID" ]; then
             export CLOUDFLARE_ACCOUNT_ID="$ACCOUNT_ID"
           fi
-          npx wrangler deploy | tee deploy.log
-          url=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' deploy.log | head -n 1 || true)
-          [ -n "$url" ] || { echo "::error::wrangler printed no workers.dev address"; exit 1; }
-          echo "url=$url" >> "$GITHUB_OUTPUT"
+          npx wrangler deploy
       - name: smoke
         if: env.CURRENT == '1'
         env:
-          URL: ${{ steps.deploy.outputs.url }}
+          URL: https://geekofio.com
         run: |
-          curl -fsS --retry 5 --retry-all-errors --retry-delay 5 "$URL/" | grep -q 'Reliable livelihoods'
+          curl -fsS --retry 30 --retry-all-errors --retry-delay 10 "$URL/" | grep -q 'Reliable livelihoods'
           curl -fsS --retry 5 --retry-all-errors --retry-delay 5 "$URL/charter" | grep -q 'id="layer-1"'
           curl -fsS --retry 5 --retry-all-errors --retry-delay 5 "$URL/api/health" | grep -q '"ok":true'
+          [ "$(curl -sS --retry 30 --retry-all-errors --retry-delay 10 -o /dev/null -w '%{http_code} %{redirect_url}' https://www.geekofio.com/charter)" = "301 $URL/charter" ]
