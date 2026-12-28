@@ -1,0 +1,3 @@
+[submodule "vendor/charter"]
+	path = vendor/charter
+	url = https://github.com/geekofio/charter.git
