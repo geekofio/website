@@ -50,7 +50,7 @@ test('the home page in a dark colour scheme', async ({ page }) => {
 test('the header links are large enough to tap', async ({ page }) => {
   await page.goto('/');
   const links = page.locator('header.site a');
-  await expect(links).toHaveCount(3);
+  await expect(links).toHaveCount(4);
   for (const link of await links.all()) {
     const box = await link.boundingBox();
     expect(box?.height).toBeGreaterThanOrEqual(44);
@@ -80,6 +80,50 @@ test('a section number is a link to that section', async ({ page }) => {
   await expect(page).toHaveURL(/\/charter#1\.2$/);
   await page.goto('/charter#3.8');
   await expect(page.locator('h3[id="3.8"]')).toBeInViewport();
+});
+
+test('the reference page shows a section beside its policies and cases', async ({ page }) => {
+  const blocked: string[] = [];
+  page.on('console', (message) => {
+    if (message.text().includes('Content Security Policy')) blocked.push(message.text());
+  });
+  await page.goto('/reference');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    'The charter, and what holds it in place',
+  );
+  await expect(page.locator('header.site a[aria-current="page"]')).toHaveText('Reference');
+  const actions = page.locator('#section-3\\.3');
+  await expect(actions.getByRole('heading', { level: 2 })).toContainText('Actions');
+  await expect(actions.locator('svg.strip')).toBeVisible();
+  await expect(page.locator('#built svg.diagram').last()).toBeVisible();
+  await fitsWidth(page);
+  await shot(page, 'reference');
+
+  const wide = (page.viewportSize()?.width ?? 0) >= 1088;
+  if (!wide) await actions.locator('details.narrow-only > summary').click();
+  const policy = actions.locator('details.policy:visible').first();
+  await policy.locator('summary').click();
+  await expect(policy.locator('pre')).toContainText('action in Geekofio::Action::"Free"');
+  await actions.getByText('The cases').click();
+  await expect(actions.locator('.cases li')).toHaveCount(15);
+  await fitsWidth(page);
+  await actions.scrollIntoViewIfNeeded();
+  await shot(page, 'charter-reference-open');
+  expect(blocked).toEqual([]);
+});
+
+test('a reference section number leads to that section of the charter', async ({ page }) => {
+  await page.goto('/reference');
+  await page.locator('#section-3\\.8 a.num').click();
+  await expect(page).toHaveURL(/\/charter#3\.8$/);
+  await expect(page.locator('h3[id="3.8"]')).toBeInViewport();
+});
+
+test('reference tables stack on a narrow screen', async ({ page }) => {
+  await page.goto('/reference');
+  const cell = page.locator('#section-3\\.3 td').first();
+  const display = await cell.evaluate((td) => getComputedStyle(td).display);
+  expect(display).toBe((page.viewportSize()?.width ?? 0) <= 544 ? 'block' : 'table-cell');
 });
 
 test('an unknown address gets the not found page', async ({ page }) => {

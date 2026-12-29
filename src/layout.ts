@@ -1,4 +1,4 @@
-export type Page = 'home' | 'charter' | 'none';
+export type Page = 'home' | 'charter' | 'reference' | 'none';
 
 const SOURCE = 'https://github.com/geekofio/website';
 const ORG = 'https://github.com/geekofio';
@@ -13,6 +13,7 @@ export function header(page: Page): string {
       <a class="wordmark" href="/"${current(page, 'home')}>geekofio</a>
       <nav aria-label="Site">
         <a href="/charter"${current(page, 'charter')}>Charter</a>
+        <a href="/reference"${current(page, 'reference')}>Reference</a>
         <a href="${ORG}">GitHub</a>
       </nav>
     </header>`;

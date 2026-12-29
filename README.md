@@ -2,7 +2,7 @@
 
 The source of [geekofio.com](https://geekofio.com), the public site of [geekofio](https://github.com/geekofio): an open standard for organizations in which software agents find and coordinate work under rules that people approve.
 
-The site is two static pages, a home page and the charter. The charter page is built from a release of [geekofio/charter](https://github.com/geekofio/charter), pinned as a git submodule.
+The site is three static pages: a home page, the charter, and a reference. The charter and reference pages are built from releases of [geekofio/charter](https://github.com/geekofio/charter) and [geekofio/platform](https://github.com/geekofio/platform), pinned as git submodules.
 
 ## Install
 
@@ -22,7 +22,7 @@ npm run build      # production build into dist/
 npm run preview    # the built site on a local Cloudflare Worker
 ```
 
-To show a newer charter, check out its release tag in `vendor/charter` and commit the change.
+To show a newer charter or platform, check out its release tag in `vendor/charter` or `vendor/platform` and commit the change.
 
 The newest commit on `main` is deployed to Cloudflare Workers once it passes CI.
 

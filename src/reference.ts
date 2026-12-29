@@ -1,0 +1,189 @@
+import { escape, renderBody } from './markdown.ts';
+import { callPath, callSvg, mapSvg, parts, type Crate } from './platform.ts';
+import {
+  OUTCOMES,
+  parseCases,
+  parseGroups,
+  parsePolicies,
+  sectionOf,
+  type Case,
+  type Outcome,
+  type Policy,
+  type PolicyFiles,
+} from './policies.ts';
+
+export interface Sources {
+  charter: string;
+  charterVersion: string;
+  platformVersion: string;
+  policies: PolicyFiles;
+  crates: Crate[];
+}
+
+const CHARTER = 'https://github.com/geekofio/charter';
+const PLATFORM = 'https://github.com/geekofio/platform';
+
+const HANDLING: Record<Outcome, string> = {
+  allowed: 'Allowed and logged',
+  waits: 'Waits for a human decision',
+  refused: 'Refused and flagged',
+};
+const SHORT: Record<Outcome, string> = {
+  allowed: 'allowed',
+  waits: 'wait for a person',
+  refused: 'refused',
+};
+const SET: Record<Policy['set'], string> = {
+  permitted: 'may happen at all',
+  autonomous: 'may happen without a person',
+};
+
+function shape(outcome: Outcome, cx: number): string {
+  const ring = `<circle class="ring" cx="${cx}" cy="6" r="4.5"/>`;
+  if (outcome === 'allowed') return `<circle class="fill" cx="${cx}" cy="6" r="4.5"/>`;
+  if (outcome === 'waits') return `${ring}<circle class="fill" cx="${cx}" cy="6" r="1.7"/>`;
+  return `${ring}<path class="ring" d="M${cx - 3.2} 9.2 ${cx + 3.2} 2.8"/>`;
+}
+
+function mark(outcome: Outcome): string {
+  return `<svg class="mark" viewBox="0 0 12 12" aria-hidden="true">${shape(outcome, 6)}</svg>`;
+}
+
+function tally(cases: Case[]): string {
+  return OUTCOMES.map((o) => `${cases.filter((c) => c.outcome === o).length} ${SHORT[o]}`).join(
+    ' · ',
+  );
+}
+
+function strip(cases: Case[]): string {
+  const sorted = OUTCOMES.flatMap((o) => cases.filter((c) => c.outcome === o));
+  const shapes = sorted.map((c, i) => shape(c.outcome, i * 14 + 6)).join('');
+  return `<svg class="strip" viewBox="0 0 ${sorted.length * 14} 12" role="img" aria-label="${tally(cases)}">${shapes}</svg>`;
+}
+
+function words(name: string): string {
+  const spaced = name.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+}
+
+function count(n: number, one: string, many: string): string {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+function labelled(html: string): string {
+  const heads = [...html.matchAll(/<th(?:\s[^>]*)?>([\s\S]*?)<\/th>/g)].map(([, h = '']) => h);
+  return html.replace(/<tr>[\s\S]*?<\/tr>/g, (row) => {
+    let i = 0;
+    return row.replace(/<td/g, () => `<td data-label="${heads[i++] ?? ''}"`);
+  });
+}
+
+function sectionText(charter: string, number: string): { title: string; html: string } {
+  const start = new RegExp(`^### ${number.replace('.', '\\.')} (.+)$`, 'm').exec(charter);
+  if (!start) throw new Error(`a policy cites charter section ${number}, which does not exist`);
+  const rest = charter.slice(start.index + start[0].length);
+  const end = /^#{1,3} /m.exec(rest);
+  return {
+    title: escape(start[1] ?? ''),
+    html: labelled(renderBody(rest.slice(0, end ? end.index : undefined).trim())),
+  };
+}
+
+function policyRows(policies: Policy[]): { html: string; total: number } {
+  const rows: (Policy & { tag: string })[] = [];
+  for (const p of policies) {
+    const twin = rows.find((r) => r.id === p.id && r.source === p.source);
+    if (twin) twin.tag = 'both sets';
+    else rows.push({ ...p, tag: SET[p.set] });
+  }
+  const html = rows
+    .map((p) => {
+      const note = escape(p.note).replace(/\d+\.\d+/g, (n) => `<a href="/charter#${n}">${n}</a>`);
+      return `<details class="policy"><summary><span class="what"><code>${escape(p.id)}</code> <span class="soft">${note} · ${p.tag}</span></span></summary><pre>${escape(p.source)}</pre></details>`;
+    })
+    .join('');
+  return { html, total: rows.length };
+}
+
+function clause(charter: string, number: string, cases: Case[], policies: Policy[]): string {
+  const { title, html } = sectionText(charter, number);
+  const rows = policyRows(policies);
+  const sorted = OUTCOMES.flatMap((o) => cases.filter((c) => c.outcome === o));
+  const list = sorted.map((c) => `<li>${mark(c.outcome)} ${escape(words(c.name))}</li>`).join('');
+  const tested = cases.length
+    ? `<h3>Tested by</h3>
+        <p>${count(cases.length, 'case', 'cases')}</p>
+        ${strip(cases)}
+        <p class="soft small">${tally(cases)}</p>
+        <details><summary><span class="what">The cases</span></summary><ul class="cases">${list}</ul></details>`
+    : '';
+  return `<section class="clause" id="section-${number}">
+      <div class="text">
+        <h2><a class="num" href="/charter#${number}">${number}</a> ${title}</h2>
+        ${html}
+      </div>
+      <aside>
+        ${tested}
+        <h3>Policies</h3>
+        <div class="wide-only">${rows.html}</div>
+        <details class="narrow-only"><summary><span class="what">${count(rows.total, 'policy', 'policies')}</span></summary>${rows.html}</details>
+      </aside>
+    </section>`;
+}
+
+function built(crates: Crate[], version: string): string {
+  const list = parts(crates);
+  const path = callPath(crates);
+  const idle = crates.some((c) => c.program) ? '' : ' None of them is a program that runs yet.';
+  const tree = `${PLATFORM}/tree/v${version}`;
+  const entries = list
+    .map(
+      (p) =>
+        `<dt><a href="${tree}/crates/${p.name}">${p.name}</a></dt><dd>${escape(p.summary)}</dd>`,
+    )
+    .join('');
+  return `<section class="clause" id="built">
+      <div class="text">
+        <h2>How it is built</h2>
+        <p>Version ${version} of the platform is ${count(list.length, 'library', 'libraries')}.${idle}</p>
+        ${path ? `<figure>${callSvg(path)}</figure>` : ''}
+        <p>An arrow points from a library to the one it builds on.</p>
+        <figure>${mapSvg(list)}</figure>
+      </div>
+      <aside>
+        <h3>The parts</h3>
+        <dl class="parts">${entries}</dl>
+      </aside>
+    </section>`;
+}
+
+export function renderReference(sources: Sources): string {
+  const cases = parseCases(sources.policies.cases);
+  const groups = parseGroups(sources.policies.schema);
+  const policies = [
+    ...parsePolicies(sources.policies.permitted, 'permitted'),
+    ...parsePolicies(sources.policies.autonomous, 'autonomous'),
+  ];
+  const home = (c: Case): string => sectionOf(c.action, policies, groups);
+  const numbers = [
+    ...new Set([...policies.map((p) => p.sections[0] ?? ''), ...cases.map(home)]),
+  ].sort((a, b) => Number(a) - Number(b));
+  const legend = OUTCOMES.map((o) => `<li>${mark(o)} ${HANDLING[o]}</li>`).join('');
+  const clauses = numbers.map((n) =>
+    clause(
+      sources.charter,
+      n,
+      cases.filter((c) => home(c) === n),
+      policies.filter((p) => p.sections[0] === n),
+    ),
+  );
+  return `<div class="intro">
+      <h1>The charter, and what holds it in place</h1>
+      <p>Parts of the charter are written as policies, so that software can check each thing an agent asks to do. Each of those sections is shown here, as the platform's latest release reads it, beside its policies and the cases that test them.</p>
+      <p>The policies come in two sets: what may happen at all, and what may happen without a person.</p>
+      <ul class="legend">${legend}</ul>
+    </div>
+    ${clauses.join('\n')}
+    ${built(sources.crates, sources.platformVersion)}
+    <p class="soft stamp">This page is built from <a href="${CHARTER}/tree/v${sources.charterVersion}">charter ${sources.charterVersion}</a> and <a href="${PLATFORM}/tree/v${sources.platformVersion}">platform ${sources.platformVersion}</a>.</p>`;
+}
