@@ -1,4 +1,5 @@
 import { Marked, type Tokens } from 'marked';
+import { escape, wrapTables } from './markdown.ts';
 
 interface Layer {
   id: string;
@@ -11,10 +12,6 @@ function slug(text: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
-}
-
-function escape(text: string): string {
-  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
 export function renderCharter(markdown: string): string {
@@ -54,9 +51,7 @@ export function renderCharter(markdown: string): string {
     },
   });
 
-  const html = (marked.parse(markdown, { async: false }) as string)
-    .replaceAll('<table>', '<div class="table" tabindex="0"><table>')
-    .replaceAll('</table>', '</table></div>');
+  const html = wrapTables(marked.parse(markdown, { async: false }) as string);
 
   const first = layers[0];
   if (!first) throw new Error('the charter has no layer headings');
