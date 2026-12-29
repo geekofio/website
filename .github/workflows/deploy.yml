@@ -5,6 +5,8 @@ on:
     workflows: [ci]
     types: [completed]
     branches: [main]
+  schedule:
+    - cron: '23 * * * *'
   workflow_dispatch:
 
 permissions:
@@ -13,6 +15,7 @@ permissions:
 jobs:
   deploy:
     if: >-
+      github.event_name == 'schedule' ||
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
       (github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.event == 'push' &&
@@ -29,7 +32,6 @@ jobs:
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           persist-credentials: false
-          submodules: recursive
       - name: deploy only the tip of main
         run: |
           git fetch --quiet origin main
@@ -43,10 +45,34 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      - name: on a schedule, deploy only when a newer release is out
+        if: env.CURRENT == '1' && github.event_name == 'schedule'
+        run: |
+          newest=$(node scripts/sources.ts --print | jq -cS .)
+          live=$(curl -fsS --retry 3 https://geekofio.com/version.json | jq -cS . || echo unknown)
+          echo "newest $newest, live $live"
+          if [ "$newest" = "$live" ]; then
+            echo "CURRENT=0" >> "$GITHUB_ENV"
+          fi
       - run: npm ci
+        if: env.CURRENT == '1'
+      - name: fetch the newest charter and platform releases
+        if: env.CURRENT == '1'
+        run: |
+          npm run sources
+          echo "SOURCES_FROZEN=1" >> "$GITHUB_ENV"
+      - run: npm test
         if: env.CURRENT == '1'
       - run: npm run build
         if: env.CURRENT == '1'
+      - run: npm run size
+        if: env.CURRENT == '1'
+      - run: npx playwright install --with-deps chromium
+        if: env.CURRENT == '1'
+      - run: npx playwright test
+        if: env.CURRENT == '1'
+        env:
+          CI: 1
       - name: deploy
         if: env.CURRENT == '1'
         shell: bash
@@ -70,5 +96,6 @@ jobs:
           curl -fsS --retry 30 --retry-all-errors --retry-delay 10 "$URL/" | grep -q 'Reliable livelihoods'
           curl -fsS --retry 5 --retry-all-errors --retry-delay 5 "$URL/charter" | grep -q 'id="layer-1"'
           curl -fsS --retry 5 --retry-all-errors --retry-delay 5 "$URL/api/health" | grep -q '"ok":true'
+          [ "$(curl -fsS --retry 30 --retry-all-errors --retry-delay 10 "$URL/version.json" | jq -cS .)" = "$(jq -cS . dist/version.json)" ]
           [ "$(curl -sS --retry 30 --retry-all-errors --retry-delay 10 -o /dev/null -w '%{http_code} %{redirect_url}' https://www.geekofio.com/charter)" = "301 $URL/charter" ]
           [ "$(curl -sS --retry 5 --retry-all-errors --retry-delay 5 -o /dev/null -w '%{http_code} %{redirect_url}' http://geekofio.com/charter)" = "301 $URL/charter" ]
