@@ -71,12 +71,26 @@ test('the header links are large enough to tap', async ({ page }) => {
 });
 
 test('every page gives the contact address', async ({ page }) => {
-  for (const path of ['/', '/charter', '/reference']) {
+  for (const path of ['/', '/charter', '/reference', '/no-such-page']) {
     await page.goto(path);
+    await page.evaluate(() => document.fonts.ready);
     const link = page.locator('footer.site').getByRole('link', { name: 'hello@geekofio.com' });
     await expect(link, path).toHaveAttribute('href', 'mailto:hello@geekofio.com');
-    const box = await link.boundingBox();
-    expect(box?.height, path).toBeGreaterThanOrEqual(44);
+    const lines = await page
+      .locator('footer.site a')
+      .evaluateAll((links) =>
+        links.map((a) => [...a.getClientRects()].map((r) => ({ top: r.top, bottom: r.bottom }))),
+      );
+    for (const [i, rects] of lines.entries()) {
+      for (const rect of rects) {
+        expect(rect.bottom - rect.top, path).toBeGreaterThanOrEqual(44);
+        for (const other of lines.slice(i + 1).flat()) {
+          expect(Math.min(rect.bottom, other.bottom), path).toBeLessThanOrEqual(
+            Math.max(rect.top, other.top),
+          );
+        }
+      }
+    }
   }
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Contact' })).toBeVisible();
