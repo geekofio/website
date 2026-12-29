@@ -57,6 +57,7 @@ jobs:
        github.event.workflow_run.event == 'push' &&
        github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     environment:
       name: production
       url: https://geekofio.com
@@ -94,7 +95,7 @@ jobs:
         if: env.CURRENT == '1'
       - run: npm run size
         if: env.CURRENT == '1'
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install chromium
         if: env.CURRENT == '1'
       - run: npx playwright test
         if: env.CURRENT == '1'
