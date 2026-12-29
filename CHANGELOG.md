@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.1](https://github.com/geekofio/website/compare/v0.1.0...v0.1.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* run the sign-off check on pull_request ([#8](https://github.com/geekofio/website/issues/8)) ([9fc9100](https://github.com/geekofio/website/commit/9fc9100815b2f36472f54e2c07ddfca8d48e979e))
+
 ## 0.1.0 (2026-12-28)
 
 
