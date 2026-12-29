@@ -122,14 +122,20 @@ test('the footer is one row beside the licence on a wide screen', async ({ page 
     'https://creativecommons.org/licenses/by-sa/4.0/',
   );
   if ((page.viewportSize()?.width ?? 0) < 768) return;
-  const links = await footer.locator('nav').boundingBox();
+  await page.evaluate(() => document.fonts.ready);
+  const edge = await footer.boundingBox();
+  const address = await footer.getByRole('link', { name: 'hello@geekofio.com' }).boundingBox();
+  const source = await footer.getByRole('link', { name: 'Source' }).boundingBox();
   const licence = await footer.locator('p').boundingBox();
-  expect(links).not.toBeNull();
-  expect(licence).not.toBeNull();
-  if (!links || !licence) return;
-  expect(licence.x).toBeGreaterThanOrEqual(links.x + links.width);
-  expect(licence.y).toBeLessThan(links.y + links.height);
-  expect(links.y).toBeLessThan(licence.y + licence.height);
+  if (!edge || !address || !source || !licence) throw new Error('the footer has a part missing');
+  expect(Math.abs(address.x - edge.x)).toBeLessThanOrEqual(1);
+  expect(source.x).toBeGreaterThanOrEqual(address.x + address.width);
+  expect(licence.x).toBeGreaterThanOrEqual(source.x + source.width);
+  expect(Math.abs(licence.x + licence.width - (edge.x + edge.width))).toBeLessThanOrEqual(1);
+  for (const part of [source, licence]) {
+    expect(part.y).toBeLessThan(address.y + address.height);
+    expect(address.y).toBeLessThan(part.y + part.height);
+  }
 });
 
 test('the charter page shows the charter as written', async ({ page }) => {
