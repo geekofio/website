@@ -1,11 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import type { Sources } from './reference.ts';
 
-const CHARTER = 'vendor/charter';
-const PLATFORM = 'vendor/platform';
-// The reference page shows the charter the pinned platform is built against.
-const ENFORCED = `${PLATFORM}/charter`;
-
 function read(path: string): string {
   return readFileSync(path, 'utf8');
 }
@@ -28,11 +23,14 @@ export function isProgram(dir: string, manifest: string): boolean {
   );
 }
 
-export function charterText(): string {
-  return read(`${CHARTER}/CHARTER.md`);
+export function charterText(vendor = 'vendor'): string {
+  return read(`${vendor}/charter/CHARTER.md`);
 }
 
-export function sources(): Sources {
+export function sources(vendor = 'vendor'): Sources {
+  const PLATFORM = `${vendor}/platform`;
+  // The reference page shows the charter the pinned platform is built against.
+  const ENFORCED = `${PLATFORM}/charter`;
   const crates = readdirSync(`${PLATFORM}/crates`, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
     .map(({ name }) => {
@@ -47,7 +45,7 @@ export function sources(): Sources {
     });
   return {
     charter: read(`${ENFORCED}/CHARTER.md`),
-    shownCharter: charterText(),
+    shownCharter: charterText(vendor),
     charterVersion: version(ENFORCED),
     platformVersion: version(PLATFORM),
     policies: {

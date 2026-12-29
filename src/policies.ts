@@ -49,6 +49,9 @@ export function parsePolicies(text: string, set: Policy['set']): Policy[] {
     ([, note = '', id = '', source = '']) => {
       const sections = note.match(/\d+\.\d+/g);
       if (!sections) throw new Error(`policy ${id} names no charter section`);
+      const open = (source.match(/[({]/g) ?? []).length;
+      if (open !== (source.match(/[)}]/g) ?? []).length)
+        throw new Error(`policy ${id} could not be read to its end`);
       return { id, note, sections, source, set };
     },
   );

@@ -28,7 +28,8 @@ function dependencies(manifest: string, crate: string): string[] {
   const unread =
     /^\[(dependencies\.|target\..*dependencies)/m.test(manifest) ||
     /^[A-Za-z0-9_-]+\.[a-z]/m.test(block) ||
-    /\bpackage\s*=/.test(block);
+    /\bpackage\s*=/.test(block) ||
+    /^(?:["']|\s+[\w"'-]+\s*=)/m.test(block);
   if (unread)
     throw new Error(`library ${crate} declares a dependency in a form the map cannot read`);
   return [...block.matchAll(/^([A-Za-z0-9_-]+)\s*=/gm)].map(([, name = '']) => name);
@@ -101,6 +102,7 @@ export function mapSvg(list: Part[]): string {
   const at = new Map<string, { x: number; y: number }>();
   const lines: string[] = [];
   const labels: string[] = [];
+  const texts: { x: number; y: number }[] = [];
   for (let r = top; r >= 0; r--) {
     const y = 12 + (top - r) * ROW;
     const row = list.filter((p) => p.rank === r);
@@ -109,6 +111,7 @@ export function mapSvg(list: Part[]): string {
     const slots = row.length + beside.length;
     if (
       slots > 3 ||
+      beside.length > 1 ||
       (beside.length > 0 && row.length > 1) ||
       row.some((p) => r === 0 && p.outside.length > 1)
     )
@@ -120,6 +123,7 @@ export function mapSvg(list: Part[]): string {
       const from = at.get(of) as { x: number; y: number };
       const cx = x(row.length + i);
       const mid = y + BOX.h / 2;
+      texts.push({ x: cx, y });
       lines.push(
         `<line class="dash" x1="${round(from.x + BOX.w / 2)}" y1="${mid}" x2="${round(cx - 40)}" y2="${mid}"/>`,
       );
@@ -147,11 +151,17 @@ export function mapSvg(list: Part[]): string {
       const y1 = a.y + BOX.h;
       const x2 = b.x + Math.sign(a.x - b.x) * 24;
       const y2 = b.y - 2;
-      for (const [name, box] of at) {
-        if (name === p.name || name === u || box.y <= a.y || box.y >= b.y) continue;
+      const between = [
+        ...[...at]
+          .filter(([name]) => name !== p.name && name !== u)
+          .map(([name, box]) => ({ name, ...box })),
+        ...texts.map((t) => ({ name: 'a label', ...t })),
+      ];
+      for (const box of between) {
+        if (box.y <= a.y || box.y >= b.y) continue;
         const cross = x1 + ((x2 - x1) * (box.y + BOX.h / 2 - y1)) / (y2 - y1);
         if (Math.abs(cross - box.x) < BOX.w / 2 + 6)
-          throw new Error(`the arrow from ${p.name} to ${u} would cross ${name}`);
+          throw new Error(`the arrow from ${p.name} to ${u} would cross ${box.name}`);
       }
       const angle = Math.atan2(y2 - y1, x2 - x1);
       const barb = (d: number): string =>

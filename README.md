@@ -22,8 +22,8 @@ npm run build      # production build into dist/
 npm run preview    # the built site on a local Cloudflare Worker
 ```
 
-To show a newer charter, check out its release tag in `vendor/charter` and commit the change. The reference page follows the platform instead: check out a release tag in `vendor/platform`, run `git submodule update --init --recursive`, and commit.
+To show a newer charter, check out its release tag in `vendor/charter` and commit the change. The reference page follows the platform instead: check out a release tag in `vendor/platform`, run `git -C vendor/platform submodule update --init --recursive`, and commit `vendor/platform`.
 
 The newest commit on `main` is deployed to Cloudflare Workers once it passes CI.
 
-The code is licensed under the [MIT License](LICENSE). The charter text the site shows comes from [geekofio/charter](https://github.com/geekofio/charter) and is licensed under Creative Commons Attribution-ShareAlike 4.0. The typeface is Newsreader, under the [SIL Open Font License](public/fonts/OFL.txt).
+The code is licensed under the [MIT License](LICENSE). The charter text the site shows comes from [geekofio/charter](https://github.com/geekofio/charter) and is licensed under Creative Commons Attribution-ShareAlike 4.0. The policies the reference page shows come from the same repository and are licensed under the GNU Affero General Public License v3.0. The typeface is Newsreader, under the [SIL Open Font License](public/fonts/OFL.txt).

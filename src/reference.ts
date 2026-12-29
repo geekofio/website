@@ -73,7 +73,9 @@ function count(n: number, one: string, many: string): string {
 
 function labelled(html: string): string {
   return html.replace(/<table>[\s\S]*?<\/table>/g, (table) => {
-    const heads = [...table.matchAll(/<th(?:\s[^>]*)?>([\s\S]*?)<\/th>/g)].map(([, h = '']) => h);
+    const heads = [...table.matchAll(/<th(?:\s[^>]*)?>([\s\S]*?)<\/th>/g)].map(([, h = '']) =>
+      h.replace(/<[^>]*>/g, '').replaceAll('"', '&quot;'),
+    );
     return table.replace(/<tr>[\s\S]*?<\/tr>/g, (row) => {
       let i = 0;
       return row.replace(/<td/g, () => `<td data-label="${heads[i++] ?? ''}"`);
@@ -111,6 +113,9 @@ function sectionText(charter: string, number: string): { title: string; html: st
 function policyRows(sources: Sources, policies: Policy[]): { html: string; total: number } {
   const rows: (Policy & { tag: string })[] = [];
   for (const p of policies) {
+    for (const n of p.sections)
+      if (sectionSource(sources.charter, n) === undefined)
+        throw new Error(`policy ${p.id} cites charter section ${n}, which does not exist`);
     const twin = rows.find((r) => r.id === p.id && r.source === p.source);
     if (twin) twin.tag = 'both sets';
     else rows.push({ ...p, tag: SET[p.set] });
@@ -201,11 +206,11 @@ export function renderReference(sources: Sources): string {
   );
   return `<div class="intro">
       <h1>The charter, and what holds it in place</h1>
-      <p>Parts of the charter are written as policies, so that software can check each thing an agent asks to do. Each of those sections is shown here, as the platform's latest release reads it, beside its policies and the cases that test them.</p>
+      <p>Parts of the charter are written as policies, so that software can check each thing an agent asks to do. Each of those sections is shown here, from the charter that platform ${sources.platformVersion} is built against, beside its policies and the cases that test them.</p>
       <p>The policies come in two sets: what may happen at all, and what may happen without a person.</p>
       <ul class="legend">${legend}</ul>
     </div>
     ${clauses.join('\n')}
     ${built(sources.crates, sources.platformVersion)}
-    <p class="soft stamp">This page is built from <a href="${CHARTER}/tree/v${sources.charterVersion}">charter ${sources.charterVersion}</a> and <a href="${PLATFORM}/tree/v${sources.platformVersion}">platform ${sources.platformVersion}</a>.</p>`;
+    <p class="soft stamp">This page is built from <a href="${CHARTER}/tree/v${sources.charterVersion}">charter ${sources.charterVersion}</a> and <a href="${PLATFORM}/tree/v${sources.platformVersion}">platform ${sources.platformVersion}</a>. The policies are licensed under the <a href="${CHARTER}/blob/v${sources.charterVersion}/policies/LICENSE">GNU Affero General Public License v3.0</a>.</p>`;
 }

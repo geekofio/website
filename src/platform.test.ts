@@ -61,6 +61,8 @@ describe('parts', () => {
     ['a dotted key', '[dependencies]\ngeekofio-audit.workspace = true\n'],
     ['a table', '[dependencies.geekofio-audit]\npath = "../audit"\n'],
     ['a target table', '[target.\'cfg(unix)\'.dependencies]\nsqlx = "1"\n'],
+    ['a quoted key', '[dependencies]\n"geekofio-audit" = { path = "../audit" }\n'],
+    ['an indented key', '[dependencies]\n  geekofio-audit = { path = "../audit" }\n'],
     [
       'a renamed package',
       '[dependencies]\nlog = { package = "geekofio-audit", path = "../audit" }\n',
@@ -95,6 +97,22 @@ describe('mapSvg', () => {
       crate('two', ['geekofio-base', 'sqlx']),
     ];
     expect(() => mapSvg(parts(beside))).toThrow(/no layout/);
+  });
+
+  it('refuses two outside systems beside one library', () => {
+    const two = [crate('base', []), crate('top', ['geekofio-base', 'sqlx', 'hyper'])];
+    expect(() => mapSvg(parts(two))).toThrow(/no layout/);
+  });
+
+  it('refuses an arrow that would cross a label', () => {
+    const through = [
+      crate('a', []),
+      crate('z', []),
+      crate('mid', ['geekofio-a', 'sqlx']),
+      crate('m', ['geekofio-mid', 'geekofio-a']),
+      crate('n', ['geekofio-mid', 'geekofio-z']),
+    ];
+    expect(() => mapSvg(parts(through))).toThrow(/would cross a label/);
   });
 
   it('refuses an arrow that would cross another library', () => {

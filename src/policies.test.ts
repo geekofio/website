@@ -63,6 +63,14 @@ describe('parsePolicies', () => {
     expect(() => parsePolicies(bare, 'autonomous')).toThrow(/1 autonomous policies lack/);
   });
 
+  it('refuses a policy cut short by a comment that ends in a semicolon', () => {
+    const cut = policies.replace(
+      'when { context.layer < 3 };',
+      'when {\n  // not yet;\n  context.layer < 3\n};',
+    );
+    expect(() => parsePolicies(cut, 'permitted')).toThrow(/forbid-amending could not be read/);
+  });
+
   it('refuses a policy with no charter comment', () => {
     const bare = `${policies}\n@id("stray")\npermit (principal, action, resource);\n`;
     expect(() => parsePolicies(bare, 'permitted')).toThrow(/1 permitted policies lack/);

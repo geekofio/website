@@ -112,9 +112,17 @@ test('the reference page shows a section beside its policies and cases', async (
   expect(blocked).toEqual([]);
 });
 
-test('a reference section number leads to that section of the charter', async ({ page }) => {
+test('a reference section number leads to that section of the charter it quotes', async ({
+  page,
+}) => {
   await page.goto('/reference');
-  await page.locator('#section-3\\.8 a.num').click();
+  const number = page.locator('#section-3\\.8 a.num');
+  const href = await number.getAttribute('href');
+  if (href !== '/charter#3.8') {
+    expect(href).toMatch(/^https:\/\/github\.com\/geekofio\/charter\/blob\/v[\d.]+\/CHARTER\.md$/);
+    return;
+  }
+  await number.click();
   await expect(page).toHaveURL(/\/charter#3\.8$/);
   await expect(page.locator('h3[id="3.8"]')).toBeInViewport();
 });
