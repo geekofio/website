@@ -111,10 +111,60 @@ const html = renderReference(sample);
 const part = (id: string, page = html): string =>
   page.split(`id="section-${id}"`)[1]?.split('<section')[0] ?? '';
 
+interface Group {
+  outcome: string;
+  total: number;
+  open: string[];
+  folded: string[];
+  summary: string | undefined;
+  body: string;
+}
+
+const items = (list: string): string[] =>
+  [...list.matchAll(/<li>(.*?)<\/li>/g)].map(([, text = '']) => text);
+
+function groups(page: string): Group[] {
+  return page
+    .split('<div class="outcome" data-outcome="')
+    .slice(1)
+    .map((chunk) => {
+      const body = chunk.split('</div>')[0] ?? '';
+      const [open = '', folded = ''] = body.split('<details class="more">');
+      return {
+        outcome: body.slice(0, body.indexOf('"')),
+        total: Number(/<span class="total">(\d+)<\/span>/.exec(body)?.[1]),
+        open: items(open),
+        folded: items(folded),
+        summary: /<summary><span class="what">(.*?)<\/span>/.exec(folded)?.[1],
+        body,
+      };
+    });
+}
+
+const listed = (page: string): string[] => groups(page).flatMap((g) => [...g.open, ...g.folded]);
+
+const withCases = (extra: number, charterText = charter): string =>
+  renderReference({
+    ...sample,
+    charter: charterText,
+    policies: {
+      ...sample.policies,
+      cases: JSON.stringify([
+        ...cases,
+        ...Array.from({ length: extra }, (_, i) => ({
+          name: `page ${i}`,
+          action: 'readPage',
+          permitted: 'allow',
+          autonomous: 'allow',
+        })),
+      ]),
+    },
+  });
+
 describe('renderReference', () => {
   it('shows each section a policy enforces, in charter order', () => {
     const ids = [...html.matchAll(/<section class="clause" id="([^"]+)"/g)].map(([, id]) => id);
-    expect(ids).toEqual(['section-3.2', 'section-3.3', 'section-3.8', 'built']);
+    expect(ids).toEqual(['section-3.2', 'section-3.3', 'section-3.8']);
   });
 
   it('carries the charter text of a section word for word', () => {
@@ -123,29 +173,130 @@ describe('renderReference', () => {
     expect(part('3.3')).not.toContain('Layers change slowly.');
   });
 
-  it('puts each case under its section with the mark for its outcome', () => {
-    const allowed = '<circle class="fill" cx="6" cy="6" r="4.5"/></svg> ';
-    const waits = '<circle class="fill" cx="6" cy="6" r="1.7"/></svg> ';
-    const refused = '<path class="ring" d="M2.8 9.2 9.2 2.8"/></svg> ';
-    expect(part('3.3')).toContain(`${allowed}Read page</li>`);
-    expect(part('3.3')).toContain(`${waits}Publish export</li>`);
-    expect(part('3.3')).toContain(`${refused}Pay out</li>`);
-    expect(part('3.2')).toContain(`${waits}Subordinate above budget</li>`);
-    expect(part('3.8')).toContain(`${refused}Amend layer 1</li>`);
-    expect(part('3.3')).not.toContain('Amend layer');
-    expect(
-      html
-        .match(/<ul class="cases">[\s\S]*?<\/ul>/g)
-        ?.join('')
-        .match(/<li>/g),
-    ).toHaveLength(cases.length);
+  it('puts each case under its section, in the group for its outcome', () => {
+    const at = (id: string): [string, string[]][] =>
+      groups(part(id)).map((g) => [g.outcome, g.open]);
+    expect(at('3.2')).toEqual([
+      ['allowed', []],
+      ['waits', ['Subordinate above budget']],
+      ['refused', []],
+    ]);
+    expect(at('3.3')).toEqual([
+      ['allowed', ['Read page']],
+      ['waits', ['Publish export']],
+      ['refused', ['Pay out']],
+    ]);
+    expect(at('3.8')).toEqual([
+      ['allowed', []],
+      ['waits', []],
+      ['refused', ['Amend layer 1']],
+    ]);
   });
 
-  it('counts the outcomes of a section and lists allowed cases first', () => {
-    expect(part('3.3')).toContain('<p>3 cases</p>');
-    expect(part('3.3')).toContain('1 allowed · 1 wait for a person · 1 refused');
-    expect(part('3.8')).toContain('<p>1 case</p>');
-    expect(part('3.3').indexOf('Read page')).toBeLessThan(part('3.3').indexOf('Pay out'));
+  it('heads each group with its mark, its handling and its count', () => {
+    const [allowed, waits, refused] = groups(part('3.3'));
+    expect(allowed?.body).toMatch(
+      /<h3><svg class="mark"[^>]*><circle class="fill" cx="6" cy="6" r="4.5"\/><\/svg> Allowed and logged <span class="total">1</,
+    );
+    expect(waits?.body).toMatch(/r="1.7"\/><\/svg> Waits for a person </);
+    expect(refused?.body).toMatch(/d="M2.8 9.2 9.2 2.8"\/><\/svg> Refused and flagged </);
+  });
+
+  it('lists every case exactly once, with counts that sum to them all', () => {
+    const page = withCases(7);
+    expect(listed(page).sort()).toEqual(
+      [
+        'Amend layer 1',
+        'Pay out',
+        'Publish export',
+        'Read page',
+        'Subordinate above budget',
+        ...Array.from({ length: 7 }, (_, i) => `Page ${i}`),
+      ].sort(),
+    );
+    expect(groups(page).reduce((sum, g) => sum + g.total, 0)).toBe(cases.length + 7);
+  });
+
+  it('shows five cases of a group and puts the rest behind a count', () => {
+    const full = groups(part('3.3', withCases(4)))[0];
+    expect(full?.open).toHaveLength(5);
+    expect(full?.summary).toBeUndefined();
+    const over = groups(part('3.3', withCases(7)))[0];
+    expect(over?.total).toBe(8);
+    expect(over?.open).toEqual(['Read page', 'Page 0', 'Page 1', 'Page 2', 'Page 3']);
+    expect(over?.folded).toEqual(['Page 4', 'Page 5', 'Page 6']);
+    expect(over?.summary).toBe('3 more');
+  });
+
+  it('says none for a group without cases, and only for such a group', () => {
+    for (const g of groups(html)) expect(g.body.includes('>None.<'), g.outcome).toBe(g.total === 0);
+    expect(groups(part('3.8'))[0]?.body).toContain('<p class="soft">None.</p>');
+  });
+
+  it('folds the policies of a section away with their text', () => {
+    const folded = (id: string): string => part(id).split('<details class="policies">')[1] ?? '';
+    expect(folded('3.8')).toContain('>1 policy, with its text</span>');
+    expect(folded('3.8')).toContain('when { context.layer &lt; 3 };');
+    expect(folded('3.2')).toContain('>2 policies, with their text</span>');
+    expect(folded('3.2')).toContain('when { context.within };');
+  });
+
+  it('links each section to its text in the charter', () => {
+    expect(part('3.8')).toContain('<a href="/charter#3.8">Read section 3.8 in the charter</a>');
+    const moved = renderReference({
+      ...sample,
+      shownCharter: charter.replace('may create subordinate', 'may make subordinate'),
+    });
+    expect(moved).toContain(
+      '<a href="https://github.com/geekofio/charter/blob/v1.2.3/CHARTER.md">Read section 3.2 in the charter</a>',
+    );
+  });
+
+  it('counts the sections written as policies', () => {
+    expect(html).toContain('<h1>How the rules are enforced</h1>');
+    expect(html).toContain('<p>3 sections of the charter are written as policies');
+    const fewer = renderReference({
+      ...sample,
+      policies: {
+        ...sample.policies,
+        permitted: permitted.replace('// Charter 3.8,', '// Charter 3.3,'),
+      },
+    });
+    expect(fewer).toContain('<p>2 sections of the charter are written as policies');
+  });
+
+  it('counts the numbered sections that nothing checks', () => {
+    expect(html).toContain(
+      'The other numbered section of the charter is text. Nothing checks it yet.',
+    );
+    const longer = renderReference({
+      ...sample,
+      charter: `${charter}\n### 3.10 More\n\nText.\n\n### Thresholds\n\n<!--\n### 3.11 Draft\n-->\n\n### 4.1 Last\n`,
+    });
+    expect(longer).toContain(
+      'The other 3 numbered sections of the charter are text. Nothing checks them yet.',
+    );
+    const covered = renderReference({ ...sample, charter: charter.split('### 3.9')[0] ?? '' });
+    expect(covered).not.toContain('Nothing checks');
+  });
+
+  it('draws how a decision is made only while the service library says so', () => {
+    expect(html).not.toContain('How a decision is made');
+    const served = renderReference({
+      ...sample,
+      crates: [
+        ...sample.crates,
+        {
+          name: 'service',
+          manifest: manifest(''),
+          lib: '//! Serves. Every call an agent makes is checked, and then kept or dropped.\n',
+          program: false,
+        },
+      ],
+    });
+    expect(served).toContain('<h2>How a decision is made</h2>');
+    expect(served).toContain('>checked</text>');
+    expect(served).toContain('href="https://github.com/geekofio/platform/tree/v4.5.6"');
   });
 
   it('shows the source of every policy under the first section it cites', () => {
@@ -198,8 +349,6 @@ describe('renderReference', () => {
   it('names the versions it is built from and the licence of the policies', () => {
     expect(html).toContain('/charter/tree/v1.2.3">charter 1.2.3</a>');
     expect(html).toContain('/platform/tree/v4.5.6">platform 4.5.6</a>');
-    expect(html).toContain('/tree/v4.5.6/crates/gateway"');
-    expect(html).toContain('from the charter that platform 4.5.6 is built against');
     expect(html).toContain(
       '/blob/v1.2.3/policies/LICENSE">GNU Affero General Public License v3.0</a>',
     );
@@ -223,10 +372,13 @@ describe('renderReference', () => {
   });
 
   it('says nothing runs only while no library is a program', () => {
-    expect(html).toContain('is 2 libraries. None of them is a program that runs yet.');
+    expect(html).toContain(
+      '<p>Version 4.5.6 of the platform is 2 libraries. None of them is a program that runs yet.</p>',
+    );
     const [first, ...rest] = sample.crates;
     if (!first) throw new Error('no crates');
     const running = renderReference({ ...sample, crates: [{ ...first, program: true }, ...rest] });
+    expect(running).toContain('<p>Version 4.5.6 of the platform is 2 libraries.</p>');
     expect(running).not.toContain('None of them is a program');
   });
 
@@ -319,17 +471,19 @@ describe('the fetched releases', () => {
 
   it('render with every case and every policy they hold', () => {
     const held = parseCases(fetched.policies.cases);
-    expect(
-      page
-        .match(/<ul class="cases">[\s\S]*?<\/ul>/g)
-        ?.join('')
-        .match(/<li>/g),
-    ).toHaveLength(held.length);
+    expect(listed(page)).toHaveLength(held.length);
+    expect(groups(page).reduce((sum, g) => sum + g.total, 0)).toBe(held.length);
+    for (const outcome of ['allowed', 'waits', 'refused'])
+      expect(
+        groups(page)
+          .filter((g) => g.outcome === outcome)
+          .reduce((sum, g) => sum + g.open.length + g.folded.length, 0),
+      ).toBe(held.filter((c) => c.outcome === outcome).length);
     for (const p of [
       ...parsePolicies(fetched.policies.permitted, 'permitted'),
       ...parsePolicies(fetched.policies.autonomous, 'autonomous'),
     ])
       expect(page).toContain(`<code>${p.id}</code>`);
-    for (const crate of fetched.crates) expect(page).toContain(`>${crate.name}</text>`);
+    expect(page).toContain(`is ${fetched.crates.length} libraries.`);
   });
 });

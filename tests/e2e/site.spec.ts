@@ -71,7 +71,7 @@ test('the header links are large enough to tap', async ({ page }) => {
 });
 
 test('every page gives the contact address', async ({ page }) => {
-  for (const path of ['/', '/charter', '/reference', '/no-such-page']) {
+  for (const path of ['/', '/charter', '/enforcement', '/no-such-page']) {
     await page.goto(path);
     await page.evaluate(() => document.fonts.ready);
     const link = page.locator('footer.site').getByRole('link', { name: 'hello@geekofio.com' });
@@ -166,44 +166,68 @@ test('a section number is a link to that section', async ({ page }) => {
   await expect(page.locator(`h3[id="${last}"]`)).toBeInViewport();
 });
 
-test('the reference page shows a section beside its policies and cases', async ({ page }) => {
+test('the enforcement page shows each section beside its cases and policies', async ({ page }) => {
   const blocked: string[] = [];
   page.on('console', (message) => {
     if (message.text().includes('Content Security Policy')) blocked.push(message.text());
   });
-  await page.goto('/reference');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-    'The charter, and what holds it in place',
-  );
-  await expect(page.locator('header.site a[aria-current="page"]')).toHaveText('Reference');
+  await page.goto('/enforcement');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('How the rules are enforced');
+  await expect(page.locator('header.site a[aria-current="page"]')).toHaveText('Enforcement');
   const shown = page.locator('section.clause[id^="section-"]');
-  expect(await shown.count()).toBeGreaterThan(0);
-  const listed = await page.locator('.cases li').count();
-  expect(listed).toBe(cases.length);
+  const total = await shown.count();
+  expect(total).toBeGreaterThan(0);
+  await expect(page.locator('.intro')).toContainText(`${total} sections of the charter`);
+  await expect(page.locator('.intro')).toContainText(/of the platform is \d+ libraries\./);
+  await expect(page.locator('.outcome')).toHaveCount(total * 3);
+  await expect(page.locator('.cases li')).toHaveCount(cases.length);
   const first = shown.first();
   await expect(first.getByRole('heading', { level: 2 })).toBeVisible();
-  await expect(first.locator('svg.strip')).toBeVisible();
-  await expect(page.locator('#built svg.diagram').last()).toBeVisible();
+  await expect(first.getByRole('link', { name: /^Read section .+ in the charter$/ })).toBeVisible();
+  await expect(page.locator('#decision svg.diagram')).toBeVisible();
+  const numbered = sections(enforced).length;
+  await expect(page.locator('.unchecked')).toContainText(
+    `The other ${numbered - total} numbered sections`,
+  );
+  await expect(page.locator('details[open]')).toHaveCount(0);
+  for (const summary of await page.locator('summary:visible').all()) {
+    const box = await summary.boundingBox();
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+  }
   await fitsWidth(page);
   await shot(page, 'reference');
 
-  const wide = (page.viewportSize()?.width ?? 0) >= 1088;
-  if (!wide) await first.locator('details.narrow-only > summary').click();
-  const policy = first.locator('details.policy:visible').first();
+  const long = shown.filter({ has: page.locator('details.more') }).first();
+  const more = long.locator('details.more').first();
+  const hidden = more.locator('li').first();
+  await expect(hidden).toBeHidden();
+  await more.locator('summary').click();
+  await expect(hidden).toBeVisible();
+  const policies = long.locator('details.policies');
+  await policies.locator(':scope > summary').click();
+  for (const summary of await policies.locator('summary').all()) {
+    const box = await summary.boundingBox();
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+  }
+  const policy = policies.locator('details.policy').first();
   await policy.locator('summary').click();
   await expect(policy.locator('pre')).toContainText(/\b(permit|forbid) \(/);
-  await first.getByText('The cases').click();
-  await expect(first.locator('.cases li').first()).toBeVisible();
   await fitsWidth(page);
-  await first.scrollIntoViewIfNeeded();
+  await more.evaluate((el) => el.scrollIntoView());
   await shot(page, 'charter-reference-open');
   expect(blocked).toEqual([]);
 });
 
-test('a reference section number leads to that section of the charter it quotes', async ({
+test('the old reference address lands on enforcement', async ({ page }) => {
+  await page.goto('/reference');
+  await expect(page).toHaveURL(/\/enforcement$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('How the rules are enforced');
+});
+
+test('an enforcement section number leads to that section of the charter it quotes', async ({
   page,
 }) => {
-  await page.goto('/reference');
+  await page.goto('/enforcement');
   const number = page.locator('section.clause[id^="section-"] a.num').first();
   const id = (await number.textContent()) ?? '';
   expect(sections(enforced)).toContain(id);
@@ -217,8 +241,8 @@ test('a reference section number leads to that section of the charter it quotes'
   await expect(page.locator(`h3[id="${id}"]`)).toBeInViewport();
 });
 
-test('reference tables stack on a narrow screen', async ({ page }) => {
-  await page.goto('/reference');
+test('enforcement tables stack on a narrow screen', async ({ page }) => {
+  await page.goto('/enforcement');
   const cell = page.locator('section.clause td').first();
   test.skip((await cell.count()) === 0, 'no section shown has a table');
   const display = await cell.evaluate((td) => getComputedStyle(td).display);

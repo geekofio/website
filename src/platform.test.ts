@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { callPath, callSvg, mapSvg, parts, type Crate } from './platform';
+import { callPath, callSvg, parts, type Crate } from './platform';
 
 function crate(name: string, deps: string[], doc = `//! Does ${name} things. More detail.`): Crate {
   const lines = deps.map((d) =>
@@ -73,60 +73,6 @@ describe('parts', () => {
 
   it('refuses a library that builds on one that is not there', () => {
     expect(() => parts([crate('lost', ['geekofio-nowhere'])])).toThrow(/unknown nowhere/);
-  });
-});
-
-describe('mapSvg', () => {
-  const svg = mapSvg(parts(crates));
-
-  it('draws every library, every kept arrow and what sits outside', () => {
-    for (const name of ['service', 'store', 'audit', 'gateway', 'fetch'])
-      expect(svg).toContain(`>${name}</text>`);
-    expect(svg.match(/class="line"/g)).toHaveLength(3);
-    expect(svg).toContain('>PostgreSQL</text>');
-    expect(svg).toContain('>public web pages</text>');
-  });
-
-  it('refuses a row it cannot lay out', () => {
-    const wide = ['a', 'b', 'c', 'd'].map((n) => crate(n, []));
-    expect(() => mapSvg(parts(wide))).toThrow(/no layout/);
-    expect(() => mapSvg(parts([crate('both', ['hyper', 'cedar-policy'])]))).toThrow(/no layout/);
-    const beside = [
-      crate('base', []),
-      crate('one', ['geekofio-base', 'sqlx']),
-      crate('two', ['geekofio-base', 'sqlx']),
-    ];
-    expect(() => mapSvg(parts(beside))).toThrow(/no layout/);
-  });
-
-  it('refuses two outside systems beside one library', () => {
-    const two = [crate('base', []), crate('top', ['geekofio-base', 'sqlx', 'hyper'])];
-    expect(() => mapSvg(parts(two))).toThrow(/no layout/);
-  });
-
-  it('refuses an arrow that would cross a label', () => {
-    const through = [
-      crate('a', []),
-      crate('z', []),
-      crate('mid', ['geekofio-a', 'sqlx']),
-      crate('m', ['geekofio-mid', 'geekofio-a']),
-      crate('n', ['geekofio-mid', 'geekofio-z']),
-    ];
-    expect(() => mapSvg(parts(through))).toThrow(/would cross a label/);
-  });
-
-  it('refuses an arrow that would cross another library', () => {
-    const skipping = [
-      crate('low', []),
-      crate('other', []),
-      crate('mid', ['geekofio-other']),
-      crate('high', ['geekofio-low', 'geekofio-mid']),
-    ];
-    expect(() => mapSvg(parts(skipping))).toThrow(/would cross/);
-  });
-
-  it('carries no inline style', () => {
-    expect(svg).not.toContain('style=');
   });
 });
 

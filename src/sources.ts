@@ -36,7 +36,7 @@ export function charterText(vendor = 'vendor'): string {
 
 export function sources(vendor = 'vendor'): Sources {
   const PLATFORM = `${vendor}/platform`;
-  // The reference page shows the charter the pinned platform is built against.
+  // The enforcement page shows the charter the pinned platform is built against.
   const ENFORCED = `${PLATFORM}/charter`;
   const crates = readdirSync(`${PLATFORM}/crates`, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())

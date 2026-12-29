@@ -35,6 +35,14 @@ describe('the worker', () => {
     expect(response.status).toBe(301);
   });
 
+  it('sends the old reference address to enforcement, keeping the query', async () => {
+    for (const path of ['/reference', '/reference/', '/reference.html']) {
+      const response = await get(`https://geekofio.com${path}?a=1`);
+      expect(response.status, path).toBe(301);
+      expect(response.headers.get('location'), path).toBe('https://geekofio.com/enforcement?a=1');
+    }
+  });
+
   it('answers the health check', async () => {
     const response = await get('https://geekofio.com/api/health');
     expect(await response.json()).toEqual({ ok: true });
