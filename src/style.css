@@ -596,3 +596,47 @@ figure {
     font-weight: 500;
   }
 }
+
+/* Home page */
+
+.home .see {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 1.5rem;
+  margin-top: -0.5rem;
+  font-size: 1rem;
+}
+
+.home .see a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.home .status {
+  margin-bottom: 1.25rem;
+  padding-left: 1rem;
+  border-left: 1px solid var(--ink);
+}
+
+.home .status p {
+  margin: 0;
+}
+
+.home .points {
+  padding: 0;
+  list-style: none;
+}
+
+.home .points li,
+.home .points .see {
+  margin-bottom: 0;
+}
+
+.home .points p:first-child {
+  margin: 0.75rem 0 0;
+}
+
+.home .points .see {
+  margin-top: 0;
+}
