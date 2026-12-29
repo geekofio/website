@@ -205,6 +205,19 @@ describe('renderReference', () => {
     );
   });
 
+  it('leaves a comment out of a section heading and its text', () => {
+    const noted = renderReference({
+      ...sample,
+      charter: charter
+        .replace('### 3.2 Delegation', '### 3.2 Delegation <!-- note -->')
+        .replace('subordinate agents.', 'subordinate agents. <!-- more -->'),
+    });
+    expect(part('3.2', noted)).toContain('</a> Delegation</h2>');
+    expect(part('3.2', noted)).toContain('<p>An agent may create subordinate agents.</p>');
+    expect(part('3.2', noted)).toContain('href="/charter#3.2"');
+    expect(noted).not.toContain('note');
+  });
+
   it('carries no inline style, which the content security policy would drop', () => {
     expect(html).not.toContain('style=');
   });

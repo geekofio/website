@@ -1,5 +1,5 @@
 import { Marked, type Tokens } from 'marked';
-import { escape, wrapTables } from './markdown.ts';
+import { escape, withoutComments, wrapTables } from './markdown.ts';
 
 interface Layer {
   id: string;
@@ -51,7 +51,7 @@ export function renderCharter(markdown: string): string {
     },
   });
 
-  const html = wrapTables(marked.parse(markdown, { async: false }) as string);
+  const html = wrapTables(marked.parse(withoutComments(markdown), { async: false }) as string);
 
   const first = layers[0];
   if (!first) throw new Error('the charter has no layer headings');
