@@ -110,6 +110,34 @@ test('every page gives the contact address', async ({ page }) => {
   );
 });
 
+test('the footer is one row beside the licence on a wide screen', async ({ page }) => {
+  await page.goto('/');
+  const footer = page.locator('footer.site');
+  await expect(footer.getByRole('link', { name: 'Source' })).toHaveAttribute(
+    'href',
+    'https://github.com/geekofio/website',
+  );
+  await expect(footer.getByRole('link', { name: 'CC BY-SA 4.0' })).toHaveAttribute(
+    'href',
+    'https://creativecommons.org/licenses/by-sa/4.0/',
+  );
+  if ((page.viewportSize()?.width ?? 0) < 768) return;
+  await page.evaluate(() => document.fonts.ready);
+  const edge = await footer.boundingBox();
+  const address = await footer.getByRole('link', { name: 'hello@geekofio.com' }).boundingBox();
+  const source = await footer.getByRole('link', { name: 'Source' }).boundingBox();
+  const licence = await footer.locator('p').boundingBox();
+  if (!edge || !address || !source || !licence) throw new Error('the footer has a part missing');
+  expect(Math.abs(address.x - edge.x)).toBeLessThanOrEqual(1);
+  expect(source.x).toBeGreaterThanOrEqual(address.x + address.width);
+  expect(licence.x).toBeGreaterThanOrEqual(source.x + source.width);
+  expect(Math.abs(licence.x + licence.width - (edge.x + edge.width))).toBeLessThanOrEqual(1);
+  for (const part of [source, licence]) {
+    expect(part.y).toBeLessThan(address.y + address.height);
+    expect(address.y).toBeLessThan(part.y + part.height);
+  }
+});
+
 test('the charter page shows the charter as written', async ({ page }) => {
   await page.goto('/charter');
   const layers = charter.match(/^## Layer \d+: /gm)?.length ?? 0;
