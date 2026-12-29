@@ -1,4 +1,4 @@
-import { Marked, type Tokens } from 'marked';
+import { Marked, type RendererObject, type Tokens } from 'marked';
 
 export function escape(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -26,14 +26,38 @@ export function wrapTables(html: string): string {
     .replaceAll('</table>', '</table></div>');
 }
 
-const plain = new Marked({
-  gfm: true,
-  renderer: {
-    html({ text }: Tokens.HTML | Tokens.Tag): string {
-      return escape(text);
-    },
+function escapeText(text: string): string {
+  return text
+    .replace(/&(?!#?\w+;)/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+// The source is fetched, so nothing in it reaches the page as markup of its own.
+export const safe: RendererObject = {
+  html({ text }: Tokens.HTML | Tokens.Tag): string {
+    return escape(text);
   },
-});
+  // marked passes text after a raw <code>, <pre>, <kbd> or <script> tag through untouched.
+  text(token: Tokens.Text | Tokens.Escape): string {
+    return 'tokens' in token && token.tokens
+      ? this.parser.parseInline(token.tokens)
+      : escapeText(token.text);
+  },
+  link({ href, tokens }: Tokens.Link): string {
+    const text = this.parser.parseInline(tokens);
+    return /^(https?:\/\/|mailto:|#|\/(?![/\\&\s]))/i.test(href)
+      ? `<a href="${escapeText(href)}">${text}</a>`
+      : text;
+  },
+  image({ tokens, text }: Tokens.Image): string {
+    return escapeText(tokens ? this.parser.parseInline(tokens, this.parser.textRenderer) : text);
+  },
+};
+
+const plain = new Marked({ gfm: true, renderer: safe });
 
 export function renderBody(markdown: string): string {
   return wrapTables(plain.parse(withoutComments(markdown), { async: false }) as string);
