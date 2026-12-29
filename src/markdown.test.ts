@@ -39,9 +39,29 @@ describe('comments in the source', () => {
   });
 
   it('are kept inside code, where they are part of what is shown', () => {
-    expect(withoutComments('Use `<!-- x -->` here.')).toBe('Use `<!-- x -->` here.');
-    const fenced = 'a\n\n```\n<!-- kept -->\n```\n\nb <!-- gone -->\n';
-    expect(withoutComments(fenced)).toBe('a\n\n```\n<!-- kept -->\n```\n\nb\n');
+    for (const kept of [
+      'Use `<!-- x -->` here.',
+      'Use ``<!-- x -->`` here.',
+      'Use `a\n<!-- x -->` here.',
+      'a\n\n```\n<!-- kept -->\n```\n',
+      'a\n\n~~~html\n<!-- kept -->\n~~~\n',
+      '- item\n\n  ```\n  <!-- kept -->\n  ```\n',
+      '> ```\n> <!-- kept -->\n> ```\n',
+      '````\n```\n<!-- kept -->\n```\n````\n',
+      '```\n<!-- kept, and the fence never closes\n',
+    ])
+      expect(withoutComments(kept), kept).toBe(kept);
+    expect(withoutComments('a\n\n```\n<!-- kept -->\n```\n\nb <!-- gone -->\n')).toBe(
+      'a\n\n```\n<!-- kept -->\n```\n\nb\n',
+    );
+  });
+
+  it('are removed whole when they hold code marks, and leave the words around them apart', () => {
+    expect(withoutComments('a <!-- see `x` --> b')).toBe('a b');
+    expect(withoutComments('a <!-- ``` --> b `c` <!-- d -->')).toBe('a b `c`');
+    expect(withoutComments('One <!-- c -->two')).toBe('One two');
+    expect(withoutComments('One<!-- c -->two')).toBe('Onetwo');
+    expect(withoutComments('a `<!--` b <!-- c --> d')).toBe('a `<!--` b d');
   });
 
   it('do not hide other markup or an unfinished comment, which are shown as written', () => {
