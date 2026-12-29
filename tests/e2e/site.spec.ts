@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
 async function shot(page: Page, name: string): Promise<void> {
@@ -7,6 +8,14 @@ async function shot(page: Page, name: string): Promise<void> {
     fullPage: !name.startsWith('charter'),
   });
 }
+
+const charter = readFileSync('vendor/charter/CHARTER.md', 'utf8');
+const enforced = readFileSync('vendor/platform/charter/CHARTER.md', 'utf8');
+const cases = JSON.parse(
+  readFileSync('vendor/platform/charter/policies/tests/cases.json', 'utf8'),
+) as unknown[];
+const sections = (text: string): string[] =>
+  [...text.matchAll(/^### (\d+\.\d+) /gm)].map(([, n = '']) => n);
 
 async function fitsWidth(page: Page): Promise<void> {
   const overflow = await page.evaluate(
@@ -63,23 +72,30 @@ test('the header links are large enough to tap', async ({ page }) => {
 
 test('the charter page shows the charter as written', async ({ page }) => {
   await page.goto('/charter');
-  await expect(page.getByText(/^Version \d+\.\d+, draft\. Not adopted\./)).toBeVisible();
-  await expect(page.locator('nav.layers a')).toHaveCount(5);
-  await expect(page.locator('h2[id^="layer-"]')).toHaveCount(5);
+  const layers = charter.match(/^## Layer \d+: /gm)?.length ?? 0;
+  expect(layers).toBeGreaterThan(0);
+  await expect(page.locator('nav.layers a')).toHaveCount(layers);
+  await expect(page.locator('h2[id^="layer-"]')).toHaveCount(layers);
+  await expect(page.locator('main h3[id]')).toHaveCount([...charter.matchAll(/^### /gm)].length);
   await fitsWidth(page);
   await shot(page, 'charter');
-  await page.locator('h3[id="3.8"]').evaluate((h) => h.scrollIntoView());
-  await shot(page, 'charter-table');
+  const table = page.locator('main .table').first();
+  if (await table.count()) {
+    await table.evaluate((el) => el.scrollIntoView());
+    await shot(page, 'charter-table');
+  }
 });
 
 test('a section number is a link to that section', async ({ page }) => {
   await page.goto('/charter');
-  const number = page.locator('h3[id="1.2"] a.num');
-  await expect(number).toHaveText('1.2');
+  const [first = '', ...rest] = sections(charter);
+  const last = rest.at(-1) ?? first;
+  const number = page.locator(`h3[id="${first}"] a.num`);
+  await expect(number).toHaveText(first);
   await number.click();
-  await expect(page).toHaveURL(/\/charter#1\.2$/);
-  await page.goto('/charter#3.8');
-  await expect(page.locator('h3[id="3.8"]')).toBeInViewport();
+  expect(new URL(page.url()).hash).toBe(`#${first}`);
+  await page.goto(`/charter#${last}`);
+  await expect(page.locator(`h3[id="${last}"]`)).toBeInViewport();
 });
 
 test('the reference page shows a section beside its policies and cases', async ({ page }) => {
@@ -92,22 +108,26 @@ test('the reference page shows a section beside its policies and cases', async (
     'The charter, and what holds it in place',
   );
   await expect(page.locator('header.site a[aria-current="page"]')).toHaveText('Reference');
-  const actions = page.locator('#section-3\\.3');
-  await expect(actions.getByRole('heading', { level: 2 })).toContainText('Actions');
-  await expect(actions.locator('svg.strip')).toBeVisible();
+  const shown = page.locator('section.clause[id^="section-"]');
+  expect(await shown.count()).toBeGreaterThan(0);
+  const listed = await page.locator('.cases li').count();
+  expect(listed).toBe(cases.length);
+  const first = shown.first();
+  await expect(first.getByRole('heading', { level: 2 })).toBeVisible();
+  await expect(first.locator('svg.strip')).toBeVisible();
   await expect(page.locator('#built svg.diagram').last()).toBeVisible();
   await fitsWidth(page);
   await shot(page, 'reference');
 
   const wide = (page.viewportSize()?.width ?? 0) >= 1088;
-  if (!wide) await actions.locator('details.narrow-only > summary').click();
-  const policy = actions.locator('details.policy:visible').first();
+  if (!wide) await first.locator('details.narrow-only > summary').click();
+  const policy = first.locator('details.policy:visible').first();
   await policy.locator('summary').click();
-  await expect(policy.locator('pre')).toContainText('action in Geekofio::Action::"Free"');
-  await actions.getByText('The cases').click();
-  await expect(actions.locator('.cases li')).toHaveCount(15);
+  await expect(policy.locator('pre')).toContainText(/\b(permit|forbid) \(/);
+  await first.getByText('The cases').click();
+  await expect(first.locator('.cases li').first()).toBeVisible();
   await fitsWidth(page);
-  await actions.scrollIntoViewIfNeeded();
+  await first.scrollIntoViewIfNeeded();
   await shot(page, 'charter-reference-open');
   expect(blocked).toEqual([]);
 });
@@ -116,20 +136,23 @@ test('a reference section number leads to that section of the charter it quotes'
   page,
 }) => {
   await page.goto('/reference');
-  const number = page.locator('#section-3\\.8 a.num');
+  const number = page.locator('section.clause[id^="section-"] a.num').first();
+  const id = (await number.textContent()) ?? '';
+  expect(sections(enforced)).toContain(id);
   const href = await number.getAttribute('href');
-  if (href !== '/charter#3.8') {
+  if (href !== `/charter#${id}`) {
     expect(href).toMatch(/^https:\/\/github\.com\/geekofio\/charter\/blob\/v[\d.]+\/CHARTER\.md$/);
     return;
   }
   await number.click();
-  await expect(page).toHaveURL(/\/charter#3\.8$/);
-  await expect(page.locator('h3[id="3.8"]')).toBeInViewport();
+  expect(new URL(page.url()).hash).toBe(`#${id}`);
+  await expect(page.locator(`h3[id="${id}"]`)).toBeInViewport();
 });
 
 test('reference tables stack on a narrow screen', async ({ page }) => {
   await page.goto('/reference');
-  const cell = page.locator('#section-3\\.3 td').first();
+  const cell = page.locator('section.clause td').first();
+  test.skip((await cell.count()) === 0, 'no section shown has a table');
   const display = await cell.evaluate((td) => getComputedStyle(td).display);
   expect(display).toBe((page.viewportSize()?.width ?? 0) <= 544 ? 'block' : 'table-cell');
 });
@@ -143,11 +166,22 @@ test('an unknown address gets the not found page', async ({ page }) => {
   await shot(page, 'not-found');
 });
 
-test('pages carry a content security policy and the health check answers', async ({ request }) => {
+test('pages carry a content security policy, and the health check and versions answer', async ({
+  request,
+}) => {
   const home = await request.get('/');
   expect(home.headers()['content-security-policy']).toContain("default-src 'none'");
   expect(home.headers()['x-content-type-options']).toBe('nosniff');
   expect(home.headers()['strict-transport-security']).toBe('max-age=31536000');
   const health = await request.get('/api/health');
   expect(await health.json()).toEqual({ ok: true });
+  const version = (await (await request.get('/version.json')).json()) as Record<string, string>;
+  const recorded = (name: string): string =>
+    (
+      JSON.parse(readFileSync(`vendor/${name}/.release-please-manifest.json`, 'utf8')) as Record<
+        string,
+        string
+      >
+    )['.'] ?? '';
+  expect(version).toEqual({ charter: recorded('charter'), platform: recorded('platform') });
 });

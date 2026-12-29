@@ -23,6 +23,13 @@ export function isProgram(dir: string, manifest: string): boolean {
   );
 }
 
+export function versions(vendor = 'vendor'): Record<string, string> {
+  return {
+    charter: version(`${vendor}/charter`),
+    platform: version(`${vendor}/platform`),
+  };
+}
+
 export function charterText(vendor = 'vendor'): string {
   return read(`${vendor}/charter/CHARTER.md`);
 }
