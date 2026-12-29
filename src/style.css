@@ -513,6 +513,148 @@ figure {
   letter-spacing: 0.06em;
 }
 
+.notice,
+.missing {
+  padding-left: 1rem;
+  border-left: 2px solid var(--ink);
+}
+
+#safeguards {
+  margin-top: 2.5rem;
+}
+
+.safeguards {
+  max-width: var(--column);
+  padding: 0;
+  border-top: 1px solid var(--rule);
+  list-style: none;
+}
+
+.safeguards li {
+  margin: 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.safeguards a {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  column-gap: 0.75rem;
+  padding: 0.75rem 0;
+  text-decoration-line: none;
+}
+
+.safeguards .name {
+  font-weight: 600;
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+}
+
+.safeguards a:hover .name {
+  text-decoration-thickness: 2px;
+}
+
+.safeguards .line {
+  flex-basis: 100%;
+  color: var(--ink-soft);
+  font-size: 1.05rem;
+  line-height: 1.45;
+}
+
+main:has(.safeguards) {
+  padding-top: 2.5rem;
+}
+
+.status {
+  font-size: 0.95rem;
+  white-space: nowrap;
+}
+
+blockquote {
+  margin: 0 0 0.5rem;
+  padding-left: 1rem;
+  border-left: 1px solid var(--rule);
+}
+
+blockquote p {
+  margin: 0;
+}
+
+.rules > summary + .outcome {
+  margin-top: 0.75rem;
+}
+
+.safeguard .missing {
+  margin-top: 2.25rem;
+}
+
+.safeguard .missing h3 {
+  margin-top: 0;
+}
+
+.safeguard .missing > :last-child {
+  margin-bottom: 0;
+}
+
+.shown {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shown li {
+  margin: 0;
+}
+
+.shown a {
+  display: block;
+  padding: 0.5rem 0;
+}
+
+.case {
+  font-weight: 600;
+}
+
+.steps .links {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 1.5rem;
+  font-size: 1.05rem;
+}
+
+.steps .links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+figcaption {
+  margin-top: 0.5rem;
+  color: var(--ink-soft);
+  font-size: 1rem;
+}
+
+.floors {
+  padding: 0;
+  list-style: none;
+}
+
+.floors li {
+  margin: 0;
+  padding: 1.25rem 0;
+  border-top: 1px solid var(--rule);
+}
+
+.floors .number {
+  margin-right: 0.75rem;
+  font-weight: 600;
+}
+
+.floors p {
+  margin: 0.5rem 0 0;
+}
+
 @media (min-width: 68rem) {
   .wide header.site,
   .wide main,

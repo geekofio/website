@@ -49,11 +49,16 @@ export function sources(vendor = 'vendor'): Sources {
         program: isProgram(dir, manifest),
       };
     });
+  const platformFile = (path: string): string | undefined =>
+    existsSync(`${PLATFORM}/${path}`) ? read(`${PLATFORM}/${path}`) : undefined;
   return {
     charter: read(`${ENFORCED}/CHARTER.md`),
     shownCharter: charterText(vendor),
     charterVersion: version(ENFORCED),
+    shownCharterVersion: version(`${vendor}/charter`),
     platformVersion: version(PLATFORM),
+    status: platformFile('conformance/status.json'),
+    platformFile,
     policies: {
       permitted: read(`${ENFORCED}/policies/permitted.cedar`),
       autonomous: read(`${ENFORCED}/policies/autonomous.cedar`),
