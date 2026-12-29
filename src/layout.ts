@@ -22,11 +22,10 @@ export function header(page: Page): string {
 
 export function footer(): string {
   return `<footer class="site">
-      <p><a href="mailto:${CONTACT}">${CONTACT}</a></p>
-      <p><a href="${SOURCE}">Source of this site</a></p>
-      <p>
-        The charter text is licensed under
-        <a href="${CHARTER_LICENCE}">Creative Commons Attribution-ShareAlike 4.0</a>.
-      </p>
+      <nav aria-label="Contact and source">
+        <a href="mailto:${CONTACT}">${CONTACT}</a>
+        <a href="${SOURCE}">Source</a>
+      </nav>
+      <p>Charter text licensed under <a href="${CHARTER_LICENCE}">CC BY-SA 4.0</a></p>
     </footer>`;
 }
