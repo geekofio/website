@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
 async function shot(page: Page, name: string): Promise<void> {
@@ -153,6 +154,12 @@ test('pages carry a content security policy, and the health check and versions a
   const health = await request.get('/api/health');
   expect(await health.json()).toEqual({ ok: true });
   const version = (await (await request.get('/version.json')).json()) as Record<string, string>;
-  expect(Object.keys(version).sort()).toEqual(['charter', 'platform']);
-  for (const value of Object.values(version)) expect(value).toMatch(/^\d+\.\d+\.\d+$/);
+  const recorded = (name: string): string =>
+    (
+      JSON.parse(readFileSync(`vendor/${name}/.release-please-manifest.json`, 'utf8')) as Record<
+        string,
+        string
+      >
+    )['.'] ?? '';
+  expect(version).toEqual({ charter: recorded('charter'), platform: recorded('platform') });
 });

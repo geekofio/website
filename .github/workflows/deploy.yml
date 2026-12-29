@@ -13,13 +13,49 @@ permissions:
   contents: read
 
 jobs:
+  newer:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      deploy: ${{ steps.compare.outputs.deploy }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: look for a release newer than the live site shows
+        id: compare
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          newest=$(node scripts/sources.ts --print | jq -cS .)
+          live=$(curl -fsS --retry 3 https://geekofio.com/version.json | jq -cS .) || live=unknown
+          echo "newest $newest, live $live"
+          if [ "$newest" = "$live" ]; then
+            exit 0
+          fi
+          passed=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$GITHUB_SHA" --status success --json databaseId --jq length)
+          if [ "$passed" = 0 ]; then
+            echo "::error::a newer release is out, but CI has not passed on the tip of main"
+            exit 1
+          fi
+          echo "deploy=true" >> "$GITHUB_OUTPUT"
+
   deploy:
+    needs: newer
     if: >-
-      github.event_name == 'schedule' ||
+      always() && (
+      (github.event_name == 'schedule' && needs.newer.outputs.deploy == 'true') ||
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
       (github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.event == 'push' &&
-       github.event.workflow_run.head_repository.full_name == github.repository)
+       github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-latest
     environment:
       name: production
@@ -45,15 +81,6 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - name: on a schedule, deploy only when a newer release is out
-        if: env.CURRENT == '1' && github.event_name == 'schedule'
-        run: |
-          newest=$(node scripts/sources.ts --print | jq -cS .)
-          live=$(curl -fsS --retry 3 https://geekofio.com/version.json | jq -cS . || echo unknown)
-          echo "newest $newest, live $live"
-          if [ "$newest" = "$live" ]; then
-            echo "CURRENT=0" >> "$GITHUB_ENV"
-          fi
       - run: npm ci
         if: env.CURRENT == '1'
       - name: fetch the newest charter and platform releases
