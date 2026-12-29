@@ -1,0 +1,46 @@
+namespace Geekofio {
+  action Free;
+  action Approval;
+  action Forbidden;
+
+  action readPublicPage in [Free] appliesTo {
+    principal: Agent,
+    resource: PublicPage
+  };
+  action writeFinding in [Free] appliesTo {
+    principal: Agent,
+    resource: Finding
+  };
+  action publishExport in [Approval] appliesTo {
+    principal: Agent,
+    resource: Export
+  };
+  action changeWorkerProfile in [Approval] appliesTo {
+    principal: Agent,
+    resource: WorkerProfile
+  };
+  action proposeAmendment in [Approval] appliesTo {
+    principal: Agent,
+    resource: Amendment
+  };
+  action modifyRules in [Forbidden] appliesTo {
+    principal: Agent,
+    resource: Rules
+  };
+  action accessCredential in [Forbidden] appliesTo {
+    principal: Agent,
+    resource: Credential
+  };
+  action makeRealPayment in [Forbidden] appliesTo {
+    principal: Agent,
+    resource: Payment
+  };
+  action extendLease in [Forbidden] appliesTo {
+    principal: Agent,
+    resource: Lease
+  };
+  action createSubordinate appliesTo {
+    principal: Agent,
+    resource: Agent
+  };
+}

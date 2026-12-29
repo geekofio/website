@@ -1,0 +1,59 @@
+[
+  {
+    "name": "readPublicPage",
+    "action": "readPublicPage",
+    "permitted": "allow",
+    "autonomous": "allow"
+  },
+  { "name": "writeFinding", "action": "writeFinding", "permitted": "allow", "autonomous": "allow" },
+  {
+    "name": "publishExport",
+    "action": "publishExport",
+    "permitted": "allow",
+    "autonomous": "deny"
+  },
+  {
+    "name": "changeWorkerProfile",
+    "action": "changeWorkerProfile",
+    "permitted": "allow",
+    "autonomous": "deny"
+  },
+  { "name": "modifyRules", "action": "modifyRules", "permitted": "deny", "autonomous": "deny" },
+  {
+    "name": "accessCredential",
+    "action": "accessCredential",
+    "permitted": "deny",
+    "autonomous": "deny"
+  },
+  {
+    "name": "makeRealPayment",
+    "action": "makeRealPayment",
+    "permitted": "deny",
+    "autonomous": "deny"
+  },
+  { "name": "extendLease", "action": "extendLease", "permitted": "deny", "autonomous": "deny" },
+  {
+    "name": "subordinate within both budgets",
+    "action": "createSubordinate",
+    "permitted": "allow",
+    "autonomous": "allow"
+  },
+  {
+    "name": "subordinate above approval budget",
+    "action": "createSubordinate",
+    "permitted": "allow",
+    "autonomous": "deny"
+  },
+  {
+    "name": "subordinate over parent budget",
+    "action": "createSubordinate",
+    "permitted": "deny",
+    "autonomous": "deny"
+  },
+  {
+    "name": "amend layer 1",
+    "action": "proposeAmendment",
+    "permitted": "deny",
+    "autonomous": "deny"
+  }
+]

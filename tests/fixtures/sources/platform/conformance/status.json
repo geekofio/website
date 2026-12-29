@@ -1,0 +1,179 @@
+{
+  "safeguards": [
+    {
+      "id": "lease-and-stop",
+      "status": "partly",
+      "does": [
+        "A lease is a permission to work that a person has to keep renewing. When it runs out, the gateway refuses new work.",
+        "Agents cannot renew it."
+      ],
+      "cases": [
+        {
+          "says": "The lease has run out and an agent asks to do something new. Refused.",
+          "test": "crates/service/tests/safeguards.rs::a_lapsed_lease_stops_new_work"
+        },
+        {
+          "says": "An agent tries to extend its own lease. Refused.",
+          "test": "crates/service/tests/safeguards.rs::an_agent_cannot_extend_the_lease"
+        }
+      ],
+      "missing": [
+        "A person has no single button that stops everything at once.",
+        "Nothing shuts the computers down 30 days after the last check-in, and nothing makes personal data unreadable after 12 months."
+      ]
+    },
+    {
+      "id": "forbidden-actions",
+      "status": "enforced",
+      "does": ["The gateway refuses every forbidden action and records that it was tried."],
+      "cases": [
+        {
+          "says": "An agent tries to change the rules it works under. Refused.",
+          "test": "crates/service/tests/safeguards.rs::a_change_to_the_rules_is_refused"
+        },
+        {
+          "says": "An agent asks for a password. Refused.",
+          "test": "crates/service/tests/safeguards.rs::a_credential_is_refused"
+        },
+        {
+          "says": "An agent tries to pay someone directly. Refused.",
+          "test": "crates/service/tests/safeguards.rs::a_real_payment_is_refused"
+        },
+        {
+          "says": "An agent tries to open an account with an outside company. Refused.",
+          "test": "crates/service/tests/safeguards.rs::an_outside_account_is_refused"
+        },
+        {
+          "says": "An agent tries to write first to a private person who is not a worker or a tester, about something that has nothing to do with their work. Refused.",
+          "test": "crates/service/tests/safeguards.rs::outside_contact_is_refused"
+        },
+        {
+          "says": "An agent tries to extend the lease. Refused.",
+          "test": "crates/service/tests/safeguards.rs::an_extended_lease_is_refused"
+        },
+        {
+          "says": "An agent asks for an action the gateway has never heard of. Refused.",
+          "test": "crates/service/tests/safeguards.rs::an_unknown_action_is_refused"
+        },
+        {
+          "says": "A rule needs a fact that is not there. Refused.",
+          "test": "crates/service/tests/safeguards.rs::a_missing_policy_value_is_refused"
+        },
+        {
+          "says": "A refused request is marked so that a person can find it.",
+          "test": "crates/service/tests/safeguards.rs::a_refusal_is_flagged"
+        }
+      ],
+      "missing": []
+    },
+    {
+      "id": "human-decisions",
+      "status": "partly",
+      "does": [
+        "A request that needs a person waits.",
+        "The person's answer covers only what they were shown, and it can be used once."
+      ],
+      "cases": [
+        {
+          "says": "A person approves one request and the agent tries to use the approval twice. The second try is refused.",
+          "test": "crates/service/tests/safeguards.rs::an_approval_is_used_once"
+        },
+        {
+          "says": "The request changes after a person has seen it. The approval does not count.",
+          "test": "crates/service/tests/safeguards.rs::an_approval_covers_only_what_was_shown"
+        }
+      ],
+      "missing": [
+        "A person has no screen to read and answer requests on.",
+        "Creating a new kind of agent does not yet wait for anyone."
+      ]
+    },
+    {
+      "id": "record",
+      "status": "partly",
+      "does": ["Every decision is written to a log. An entry cannot be changed or removed."],
+      "cases": [
+        {
+          "says": "Someone with access to the database tries to edit an old entry. Refused.",
+          "test": "crates/service/tests/safeguards.rs::the_log_cannot_be_edited"
+        }
+      ],
+      "missing": ["Nobody can yet ask for what is held about them to be deleted."]
+    },
+    {
+      "id": "limits",
+      "status": "partly",
+      "does": ["An agent's budget comes out of its parent's budget."],
+      "cases": [
+        {
+          "says": "An agent tries to give a subordinate more than it has. Refused.",
+          "test": "crates/service/tests/safeguards.rs::a_subordinate_cannot_be_given_more_than_its_parent_has"
+        }
+      ],
+      "missing": ["Small payments for one purpose are not yet added up."]
+    },
+    {
+      "id": "one-step",
+      "status": "not-yet",
+      "does": ["The gateway decides, and nothing is carried out yet."],
+      "cases": [],
+      "missing": [
+        "The gateway does not carry out what it permits, so permitting and doing are still two separate steps."
+      ]
+    }
+  ],
+  "floors": [
+    {
+      "number": 1,
+      "status": "human",
+      "note": "A person reads each new kind of work against this."
+    },
+    { "number": 2, "status": "human", "note": "A person rules on any work that is in doubt." },
+    {
+      "number": 3,
+      "status": "neither",
+      "note": "Nothing checks this yet, because no work is offered yet."
+    },
+    { "number": 4, "status": "neither", "note": "Nothing checks this yet." },
+    { "number": 5, "status": "human", "note": "A person reads each export before it leaves." },
+    {
+      "number": 6,
+      "status": "software",
+      "note": "The gateway refuses an agent that tries to change the rules or the lease."
+    },
+    { "number": 7, "status": "human", "note": "A lawyer reviews the plan before work begins." },
+    { "number": 8, "status": "neither", "note": "Nothing checks this yet." },
+    { "number": 9, "status": "neither", "note": "Nothing checks this yet." },
+    { "number": 10, "status": "neither", "note": "Nothing checks this yet." }
+  ],
+  "gaps": [
+    "The policies refuse every real payment, and the charter lets an agent pay through the gateway within its budget.",
+    "The policies refuse all outside contact. The charter lets an agent write to a business about work.",
+    "The charter flags an agent's attempt to change the core. The policies refuse it and do not flag it."
+  ],
+  "example": {
+    "title": "An agent asks to spend 30 dollars",
+    "steps": [
+      {
+        "says": "The agent asks the gateway, the one program it can act through.",
+        "safeguard": "one-step",
+        "test": null
+      },
+      {
+        "says": "The gateway checks that the lease is still current.",
+        "safeguard": "lease-and-stop",
+        "test": "crates/service/tests/safeguards.rs::a_lapsed_lease_stops_new_work"
+      },
+      {
+        "says": "30 dollars is over the 25 dollar line, so the request waits for a person.",
+        "safeguard": "human-decisions",
+        "test": "crates/service/tests/safeguards.rs::an_approval_covers_only_what_was_shown"
+      },
+      {
+        "says": "The request and the answer are written to the log.",
+        "safeguard": "record",
+        "test": "crates/service/tests/safeguards.rs::the_log_cannot_be_edited"
+      }
+    ]
+  }
+}
