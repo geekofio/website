@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { parseCases, parsePolicies } from './policies';
 import { renderReference } from './reference';
-import { sources } from './sources';
+import { isProgram, sources } from './sources';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 const real = sources();
 const html = renderReference(real);
@@ -46,6 +49,56 @@ describe('renderReference, from the pinned charter and platform', () => {
     expect(html).toContain('<td data-label="Handling">Refused and flagged</td>');
   });
 
+  it('puts each case under its section with the mark for its outcome', () => {
+    const part = (id: string): string =>
+      html.split(`id="section-${id}"`)[1]?.split('<section')[0] ?? '';
+    const allowed = '<circle class="fill" cx="6" cy="6" r="4.5"/></svg> ';
+    const waits = '<circle class="fill" cx="6" cy="6" r="1.7"/></svg> ';
+    const refused = '<path class="ring" d="M2.8 9.2 9.2 2.8"/></svg> ';
+    expect(part('3.3')).toContain(`${allowed}Read public page</li>`);
+    expect(part('3.3')).toContain(`${waits}Publish export</li>`);
+    expect(part('3.3')).toContain(`${refused}Make real payment</li>`);
+    expect(part('3.2')).toContain(`${waits}Subordinate above approval budget</li>`);
+    expect(part('3.8')).toContain(`${refused}Amend layer 1 as orchestrator</li>`);
+    expect(part('3.3')).toContain('7 allowed · 2 wait for a person · 6 refused');
+    expect(part('3.3')).not.toContain('Amend layer');
+  });
+
+  it('says which set each policy belongs to', () => {
+    expect(html).toMatch(/<code>permit-free<\/code>[^]*?free tier · both sets<\/span>/);
+    expect(html).toMatch(
+      /<code>permit-approval<\/code>[^]*?approval tier · may happen at all<\/span>/,
+    );
+    expect(html).toMatch(
+      /<code>permit-small-funding<\/code>[^]*?both budgets · may happen without a person<\/span>/,
+    );
+  });
+
+  it('links a section to the charter page while both show the same text', () => {
+    expect(html).toContain('<a class="num" href="/charter#3.8">3.8</a>');
+    const moved = renderReference({
+      ...real,
+      shownCharter: real.shownCharter.replace(
+        'An agent may create, fund',
+        'An agent may make, fund',
+      ),
+    });
+    expect(moved).toContain(
+      `<a class="num" href="https://github.com/geekofio/charter/blob/v${real.charterVersion}/CHARTER.md">3.2</a>`,
+    );
+    expect(moved).toContain('<a class="num" href="/charter#3.8">3.8</a>');
+  });
+
+  it('labels a second table in a section with its own headings', () => {
+    const charter = real.charter.replace(
+      'Contact with outside parties stays forbidden',
+      '| Other | Column |\n|---|---|\n| x | y |\n\nContact with outside parties stays forbidden',
+    );
+    const two = renderReference({ ...real, charter });
+    expect(two).toContain('<td data-label="Other">x</td>');
+    expect(two).toContain('<td data-label="Column">y</td>');
+  });
+
   it('names the versions it is built from', () => {
     expect(html).toContain(`charter ${real.charterVersion}</a>`);
     expect(html).toContain(`platform ${real.platformVersion}</a>`);
@@ -67,6 +120,32 @@ describe('renderReference, when its sources change', () => {
       crates: [{ ...first, program: true }, ...real.crates.slice(1)],
     });
     expect(running).not.toContain('None of them is a program');
+  });
+
+  it('counts a library as a program by its main file, its bin directory or a bin table', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'crate-'));
+    mkdirSync(join(dir, 'src'));
+    expect(isProgram(dir, '[package]\n')).toBe(false);
+    expect(isProgram(dir, '[package]\n\n[[bin]]\nname = "x"\n')).toBe(true);
+    mkdirSync(join(dir, 'src/bin'));
+    expect(isProgram(dir, '[package]\n')).toBe(true);
+    const other = mkdtempSync(join(tmpdir(), 'crate-'));
+    mkdirSync(join(other, 'src'));
+    writeFileSync(join(other, 'src/main.rs'), '');
+    expect(isProgram(other, '[package]\n')).toBe(true);
+  });
+
+  it('orders sections by number, not as decimals', () => {
+    const charter = real.charter.replace('### 3.9 ', '### 3.10 ');
+    const permitted = real.policies.permitted.replace(
+      '// Charter 3.8, layers 1',
+      '// Charter 3.10, layers 1',
+    );
+    const out = renderReference({ ...real, charter, policies: { ...real.policies, permitted } });
+    const ids = [...out.matchAll(/<section class="clause" id="section-([^"]+)"/g)].map(
+      ([, id]) => id,
+    );
+    expect(ids).toEqual(['3.2', '3.3', '3.8', '3.10']);
   });
 
   it('refuses a policy that cites a section the charter lacks', () => {

@@ -52,7 +52,7 @@ export function parsePolicies(text: string, set: Policy['set']): Policy[] {
       return { id, note, sections, source, set };
     },
   );
-  const declared = text.match(/@id\(/g)?.length ?? 0;
+  const declared = text.match(/^\s*(?:@\w+\([^)]*\)\s*)*(?:permit|forbid)\b/gm)?.length ?? 0;
   if (found.length === 0 || found.length !== declared)
     throw new Error(`${declared - found.length} ${set} policies lack a charter comment`);
   return found;

@@ -57,6 +57,18 @@ describe('parts', () => {
     expect(() => parts([crate('mute', [], '#![forbid(unsafe_code)]')])).toThrow(/does not say/);
   });
 
+  it.each([
+    ['a dotted key', '[dependencies]\ngeekofio-audit.workspace = true\n'],
+    ['a table', '[dependencies.geekofio-audit]\npath = "../audit"\n'],
+    ['a target table', '[target.\'cfg(unix)\'.dependencies]\nsqlx = "1"\n'],
+    [
+      'a renamed package',
+      '[dependencies]\nlog = { package = "geekofio-audit", path = "../audit" }\n',
+    ],
+  ])('refuses a dependency written as %s', (_, manifest) => {
+    expect(() => parts([{ ...crate('odd', []), manifest }])).toThrow(/cannot read/);
+  });
+
   it('refuses a library that builds on one that is not there', () => {
     expect(() => parts([crate('lost', ['geekofio-nowhere'])])).toThrow(/unknown nowhere/);
   });
@@ -71,6 +83,28 @@ describe('mapSvg', () => {
     expect(svg.match(/class="line"/g)).toHaveLength(3);
     expect(svg).toContain('>PostgreSQL</text>');
     expect(svg).toContain('>public web pages</text>');
+  });
+
+  it('refuses a row it cannot lay out', () => {
+    const wide = ['a', 'b', 'c', 'd'].map((n) => crate(n, []));
+    expect(() => mapSvg(parts(wide))).toThrow(/no layout/);
+    expect(() => mapSvg(parts([crate('both', ['hyper', 'cedar-policy'])]))).toThrow(/no layout/);
+    const beside = [
+      crate('base', []),
+      crate('one', ['geekofio-base', 'sqlx']),
+      crate('two', ['geekofio-base', 'sqlx']),
+    ];
+    expect(() => mapSvg(parts(beside))).toThrow(/no layout/);
+  });
+
+  it('refuses an arrow that would cross another library', () => {
+    const skipping = [
+      crate('low', []),
+      crate('other', []),
+      crate('mid', ['geekofio-other']),
+      crate('high', ['geekofio-low', 'geekofio-mid']),
+    ];
+    expect(() => mapSvg(parts(skipping))).toThrow(/would cross/);
   });
 
   it('carries no inline style', () => {
@@ -95,6 +129,15 @@ describe('callPath', () => {
     const svg = callSvg(path as NonNullable<typeof path>);
     expect(svg).toContain('>decided</text>');
     expect(svg).toContain('held for<tspan');
+  });
+
+  it('reads endings joined with a comma before or, and escapes them', () => {
+    const doc = '//! Every call an agent makes is checked, and then kept, held <here>, or dropped.';
+    expect(callPath([crate('service', [], doc)])?.ends).toEqual([
+      'kept',
+      'held &lt;here&gt;',
+      'dropped',
+    ]);
   });
 
   it('refuses a service library that no longer says how a call is handled', () => {

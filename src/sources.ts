@@ -20,6 +20,14 @@ function version(repo: string): string {
   return found;
 }
 
+export function isProgram(dir: string, manifest: string): boolean {
+  return (
+    existsSync(`${dir}/src/main.rs`) ||
+    existsSync(`${dir}/src/bin`) ||
+    /^\[\[bin\]\]/m.test(manifest)
+  );
+}
+
 export function charterText(): string {
   return read(`${CHARTER}/CHARTER.md`);
 }
@@ -34,11 +42,12 @@ export function sources(): Sources {
         name,
         manifest,
         lib: read(`${dir}/src/lib.rs`),
-        program: existsSync(`${dir}/src/main.rs`) || manifest.includes('[[bin]]'),
+        program: isProgram(dir, manifest),
       };
     });
   return {
     charter: read(`${ENFORCED}/CHARTER.md`),
+    shownCharter: charterText(),
     charterVersion: version(ENFORCED),
     platformVersion: version(PLATFORM),
     policies: {

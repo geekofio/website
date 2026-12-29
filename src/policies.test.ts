@@ -58,6 +58,11 @@ describe('parsePolicies', () => {
     expect(found[2]?.source).toContain('when { context.layer < 3 };');
   });
 
+  it('refuses a policy with neither a comment nor an id', () => {
+    const bare = `${policies}\nforbid (principal, action, resource);\n`;
+    expect(() => parsePolicies(bare, 'autonomous')).toThrow(/1 autonomous policies lack/);
+  });
+
   it('refuses a policy with no charter comment', () => {
     const bare = `${policies}\n@id("stray")\npermit (principal, action, resource);\n`;
     expect(() => parsePolicies(bare, 'permitted')).toThrow(/1 permitted policies lack/);

@@ -22,7 +22,7 @@ npm run build      # production build into dist/
 npm run preview    # the built site on a local Cloudflare Worker
 ```
 
-To show a newer charter or platform, check out its release tag in `vendor/charter` or `vendor/platform` and commit the change.
+To show a newer charter, check out its release tag in `vendor/charter` and commit the change. The reference page follows the platform instead: check out a release tag in `vendor/platform`, run `git submodule update --init --recursive`, and commit.
 
 The newest commit on `main` is deployed to Cloudflare Workers once it passes CI.
 

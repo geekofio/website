@@ -22,7 +22,7 @@ jobs:
           submodules: recursive
       - name: require tagged releases
         run: |
-          for repo in charter platform; do
+          for repo in charter platform platform/charter; do
             git -C "vendor/$repo" fetch --tags --quiet || { echo "cannot fetch the $repo tags"; exit 1; }
             tag=$(git -C "vendor/$repo" describe --tags --exact-match) || { echo "$repo is not at a release tag"; exit 1; }
             recorded="v$(jq -r '."."' "vendor/$repo/.release-please-manifest.json")"

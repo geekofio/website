@@ -14,6 +14,7 @@ import {
 
 export interface Sources {
   charter: string;
+  shownCharter: string;
   charterVersion: string;
   platformVersion: string;
   policies: PolicyFiles;
@@ -71,11 +72,29 @@ function count(n: number, one: string, many: string): string {
 }
 
 function labelled(html: string): string {
-  const heads = [...html.matchAll(/<th(?:\s[^>]*)?>([\s\S]*?)<\/th>/g)].map(([, h = '']) => h);
-  return html.replace(/<tr>[\s\S]*?<\/tr>/g, (row) => {
-    let i = 0;
-    return row.replace(/<td/g, () => `<td data-label="${heads[i++] ?? ''}"`);
+  return html.replace(/<table>[\s\S]*?<\/table>/g, (table) => {
+    const heads = [...table.matchAll(/<th(?:\s[^>]*)?>([\s\S]*?)<\/th>/g)].map(([, h = '']) => h);
+    return table.replace(/<tr>[\s\S]*?<\/tr>/g, (row) => {
+      let i = 0;
+      return row.replace(/<td/g, () => `<td data-label="${heads[i++] ?? ''}"`);
+    });
   });
+}
+
+function sectionSource(charter: string, number: string): string | undefined {
+  const start = new RegExp(`^### ${number.replace('.', '\\.')} .+$`, 'm').exec(charter);
+  if (!start) return undefined;
+  const rest = charter.slice(start.index + start[0].length);
+  const end = /^#{1,3} /m.exec(rest);
+  return start[0] + rest.slice(0, end ? end.index : undefined).trimEnd();
+}
+
+// The site's own charter page may show a newer charter than the platform is built against.
+function charterHref(sources: Sources, number: string): string {
+  const here = sectionSource(sources.charter, number);
+  return here !== undefined && here === sectionSource(sources.shownCharter, number)
+    ? `/charter#${number}`
+    : `${CHARTER}/blob/v${sources.charterVersion}/CHARTER.md`;
 }
 
 function sectionText(charter: string, number: string): { title: string; html: string } {
@@ -89,7 +108,7 @@ function sectionText(charter: string, number: string): { title: string; html: st
   };
 }
 
-function policyRows(policies: Policy[]): { html: string; total: number } {
+function policyRows(sources: Sources, policies: Policy[]): { html: string; total: number } {
   const rows: (Policy & { tag: string })[] = [];
   for (const p of policies) {
     const twin = rows.find((r) => r.id === p.id && r.source === p.source);
@@ -98,16 +117,19 @@ function policyRows(policies: Policy[]): { html: string; total: number } {
   }
   const html = rows
     .map((p) => {
-      const note = escape(p.note).replace(/\d+\.\d+/g, (n) => `<a href="/charter#${n}">${n}</a>`);
+      const note = escape(p.note).replace(
+        /\d+\.\d+/g,
+        (n) => `<a href="${charterHref(sources, n)}">${n}</a>`,
+      );
       return `<details class="policy"><summary><span class="what"><code>${escape(p.id)}</code> <span class="soft">${note} · ${p.tag}</span></span></summary><pre>${escape(p.source)}</pre></details>`;
     })
     .join('');
   return { html, total: rows.length };
 }
 
-function clause(charter: string, number: string, cases: Case[], policies: Policy[]): string {
-  const { title, html } = sectionText(charter, number);
-  const rows = policyRows(policies);
+function clause(sources: Sources, number: string, cases: Case[], policies: Policy[]): string {
+  const { title, html } = sectionText(sources.charter, number);
+  const rows = policyRows(sources, policies);
   const sorted = OUTCOMES.flatMap((o) => cases.filter((c) => c.outcome === o));
   const list = sorted.map((c) => `<li>${mark(c.outcome)} ${escape(words(c.name))}</li>`).join('');
   const tested = cases.length
@@ -119,7 +141,7 @@ function clause(charter: string, number: string, cases: Case[], policies: Policy
     : '';
   return `<section class="clause" id="section-${number}">
       <div class="text">
-        <h2><a class="num" href="/charter#${number}">${number}</a> ${title}</h2>
+        <h2><a class="num" href="${charterHref(sources, number)}">${number}</a> ${title}</h2>
         ${html}
       </div>
       <aside>
@@ -139,7 +161,7 @@ function built(crates: Crate[], version: string): string {
   const entries = list
     .map(
       (p) =>
-        `<dt><a href="${tree}/crates/${p.name}">${p.name}</a></dt><dd>${escape(p.summary)}</dd>`,
+        `<dt><a href="${tree}/crates/${encodeURIComponent(p.name)}">${escape(p.name)}</a></dt><dd>${escape(p.summary)}</dd>`,
     )
     .join('');
   return `<section class="clause" id="built">
@@ -167,11 +189,11 @@ export function renderReference(sources: Sources): string {
   const home = (c: Case): string => sectionOf(c.action, policies, groups);
   const numbers = [
     ...new Set([...policies.map((p) => p.sections[0] ?? ''), ...cases.map(home)]),
-  ].sort((a, b) => Number(a) - Number(b));
+  ].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
   const legend = OUTCOMES.map((o) => `<li>${mark(o)} ${HANDLING[o]}</li>`).join('');
   const clauses = numbers.map((n) =>
     clause(
-      sources.charter,
+      sources,
       n,
       cases.filter((c) => home(c) === n),
       policies.filter((p) => p.sections[0] === n),

@@ -1,3 +1,5 @@
+import { escape } from './markdown.ts';
+
 export interface Crate {
   name: string;
   manifest: string;
@@ -21,9 +23,15 @@ const OUTSIDE: Record<string, string> = {
   hyper: 'public web pages',
 };
 
-function dependencies(manifest: string): string[] {
+function dependencies(manifest: string, crate: string): string[] {
   const block = manifest.split(/^\[/m).find((s) => s.startsWith('dependencies]')) ?? '';
-  return [...block.matchAll(/^([a-z0-9_-]+)\s*=/gm)].map(([, name = '']) => name);
+  const unread =
+    /^\[(dependencies\.|target\..*dependencies)/m.test(manifest) ||
+    /^[A-Za-z0-9_-]+\.[a-z]/m.test(block) ||
+    /\bpackage\s*=/.test(block);
+  if (unread)
+    throw new Error(`library ${crate} declares a dependency in a form the map cannot read`);
+  return [...block.matchAll(/^([A-Za-z0-9_-]+)\s*=/gm)].map(([, name = '']) => name);
 }
 
 function crateDoc(lib: string): string {
@@ -44,7 +52,7 @@ export function parts(crates: Crate[]): Part[] {
   const made = crates.map((c) => {
     const summary = /^.*?\.(?=\s|$)/.exec(crateDoc(c.lib))?.[0];
     if (!summary) throw new Error(`library ${c.name} does not say what it is`);
-    const deps = dependencies(c.manifest);
+    const deps = dependencies(c.manifest, c.name);
     const uses = deps.filter((d) => d.startsWith(PREFIX)).map((d) => d.slice(PREFIX.length));
     for (const u of uses) if (!names.has(u)) throw new Error(`${c.name} builds on unknown ${u}`);
     const outside = deps.flatMap((d) => OUTSIDE[d] ?? []);
@@ -99,6 +107,12 @@ export function mapSvg(list: Part[]): string {
     const beside =
       r > 0 ? row.flatMap((p) => p.outside.map((label) => ({ label, of: p.name }))) : [];
     const slots = row.length + beside.length;
+    if (
+      slots > 3 ||
+      (beside.length > 0 && row.length > 1) ||
+      row.some((p) => r === 0 && p.outside.length > 1)
+    )
+      throw new Error('the library map has no layout for this many parts in one row');
     const x = (i: number): number =>
       slots <= 2 ? (i === 0 ? WIDTH / 4 : (WIDTH * 3) / 4) : ((i + 0.5) * WIDTH) / slots;
     row.forEach((p, i) => at.set(p.name, { x: x(i), y }));
@@ -133,6 +147,12 @@ export function mapSvg(list: Part[]): string {
       const y1 = a.y + BOX.h;
       const x2 = b.x + Math.sign(a.x - b.x) * 24;
       const y2 = b.y - 2;
+      for (const [name, box] of at) {
+        if (name === p.name || name === u || box.y <= a.y || box.y >= b.y) continue;
+        const cross = x1 + ((x2 - x1) * (box.y + BOX.h / 2 - y1)) / (y2 - y1);
+        if (Math.abs(cross - box.x) < BOX.w / 2 + 6)
+          throw new Error(`the arrow from ${p.name} to ${u} would cross ${name}`);
+      }
       const angle = Math.atan2(y2 - y1, x2 - x1);
       const barb = (d: number): string =>
         `${round(x2 - 7 * Math.cos(angle + d))} ${round(y2 - 7 * Math.sin(angle + d))}`;
@@ -142,7 +162,7 @@ export function mapSvg(list: Part[]): string {
     }
   const boxes = list.map((p) => {
     const { x, y } = at.get(p.name) as { x: number; y: number };
-    return `<rect class="box" x="${round(x - BOX.w / 2)}" y="${y}" width="${BOX.w}" height="${BOX.h}"/><text class="strong" x="${round(x)}" y="${y + 20}" text-anchor="middle">${p.name}</text>`;
+    return `<rect class="box" x="${round(x - BOX.w / 2)}" y="${y}" width="${BOX.w}" height="${BOX.h}"/><text class="strong" x="${round(x)}" y="${y + 20}" text-anchor="middle">${escape(p.name)}</text>`;
   });
   const height =
     12 + top * ROW + BOX.h + (list.some((p) => p.rank === 0 && p.outside.length) ? 50 : 12);
@@ -161,10 +181,10 @@ export function callPath(crates: Crate[]): CallPath | undefined {
   if (!service) return undefined;
   const said = CALL.exec(crateDoc(service.lib));
   const steps = said?.[1]?.split(/,\s*/) ?? [];
-  const ends = said?.[2]?.split(/,\s*|\s+or\s+/) ?? [];
+  const ends = said?.[2]?.split(/,\s*(?:or\s+)?|\s+or\s+/) ?? [];
   if (steps.length === 0 || ends.length < 2 || ends.length > 3)
     throw new Error('the service library no longer says how a call is handled');
-  return { steps, ends };
+  return { steps: steps.map(escape), ends: ends.map(escape) };
 }
 
 function wrapped(text: string, x: number, y: number): string {
