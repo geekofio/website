@@ -3,7 +3,7 @@ import { defineConfig } from 'vitest/config';
 import { renderCharter } from './src/charter.ts';
 import { footer, header, type Page } from './src/layout.ts';
 import { renderReference } from './src/reference.ts';
-import { charterText, sources } from './src/sources.ts';
+import { charterText, sources, versions } from './src/sources.ts';
 
 function page(path: string): Page {
   if (path.endsWith('/index.html')) return 'home';
@@ -15,6 +15,13 @@ function page(path: string): Page {
 function pages(): Plugin {
   return {
     name: 'pages',
+    generateBundle() {
+      this.emitFile({
+        type: 'asset',
+        fileName: 'version.json',
+        source: JSON.stringify(versions()),
+      });
+    },
     transformIndexHtml: {
       order: 'pre',
       handler(html, ctx) {

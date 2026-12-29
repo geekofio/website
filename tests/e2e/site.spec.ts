@@ -143,11 +143,16 @@ test('an unknown address gets the not found page', async ({ page }) => {
   await shot(page, 'not-found');
 });
 
-test('pages carry a content security policy and the health check answers', async ({ request }) => {
+test('pages carry a content security policy, and the health check and versions answer', async ({
+  request,
+}) => {
   const home = await request.get('/');
   expect(home.headers()['content-security-policy']).toContain("default-src 'none'");
   expect(home.headers()['x-content-type-options']).toBe('nosniff');
   expect(home.headers()['strict-transport-security']).toBe('max-age=31536000');
   const health = await request.get('/api/health');
   expect(await health.json()).toEqual({ ok: true });
+  const version = (await (await request.get('/version.json')).json()) as Record<string, string>;
+  expect(Object.keys(version).sort()).toEqual(['charter', 'platform']);
+  for (const value of Object.values(version)) expect(value).toMatch(/^\d+\.\d+\.\d+$/);
 });
