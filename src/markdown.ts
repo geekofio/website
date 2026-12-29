@@ -5,14 +5,15 @@ export function escape(text: string): string {
 }
 
 // A comment in the source is a note for tools, such as the one that stamps the version.
-export function shown(html: string): string {
-  return /^\s*<!--[\s\S]*?-->\s*$/.test(html) ? '' : escape(html);
+export function withoutComments(markdown: string): string {
+  return markdown
+    .split(/(^```[\s\S]*?^```[^\n]*$|^~~~[\s\S]*?^~~~[^\n]*$|`[^`\n]*`)/m)
+    .map((part, i) => (i % 2 ? part : part.replace(/[ \t]*<!--[\s\S]*?-->/g, '')))
+    .join('');
 }
 
-export function finish(html: string): string {
+export function wrapTables(html: string): string {
   return html
-    .replace(/[ \t]+<\/p>/g, '</p>')
-    .replace(/<p><\/p>\n?/g, '')
     .replaceAll('<table>', '<div class="table" tabindex="0"><table>')
     .replaceAll('</table>', '</table></div>');
 }
@@ -21,11 +22,11 @@ const plain = new Marked({
   gfm: true,
   renderer: {
     html({ text }: Tokens.HTML | Tokens.Tag): string {
-      return shown(text);
+      return escape(text);
     },
   },
 });
 
 export function renderBody(markdown: string): string {
-  return finish(plain.parse(markdown, { async: false }) as string);
+  return wrapTables(plain.parse(withoutComments(markdown), { async: false }) as string);
 }

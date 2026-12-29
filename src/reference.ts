@@ -1,4 +1,4 @@
-import { escape, renderBody } from './markdown.ts';
+import { escape, renderBody, withoutComments } from './markdown.ts';
 import { callPath, callSvg, mapSvg, parts, type Crate } from './platform.ts';
 import {
   OUTCOMES,
@@ -184,7 +184,12 @@ function built(crates: Crate[], version: string): string {
     </section>`;
 }
 
-export function renderReference(sources: Sources): string {
+export function renderReference(given: Sources): string {
+  const sources = {
+    ...given,
+    charter: withoutComments(given.charter),
+    shownCharter: withoutComments(given.shownCharter),
+  };
   const cases = parseCases(sources.policies.cases);
   const groups = parseGroups(sources.policies.schema);
   const policies = [

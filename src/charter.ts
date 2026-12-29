@@ -1,5 +1,5 @@
 import { Marked, type Tokens } from 'marked';
-import { finish, shown } from './markdown.ts';
+import { escape, withoutComments, wrapTables } from './markdown.ts';
 
 interface Layer {
   id: string;
@@ -28,7 +28,7 @@ export function renderCharter(markdown: string): string {
     gfm: true,
     renderer: {
       html({ text }: Tokens.HTML | Tokens.Tag): string {
-        return shown(text);
+        return escape(text);
       },
       heading({ tokens, text, depth }: Tokens.Heading): string {
         const inline = this.parser.parseInline(tokens);
@@ -51,7 +51,7 @@ export function renderCharter(markdown: string): string {
     },
   });
 
-  const html = finish(marked.parse(markdown, { async: false }) as string);
+  const html = wrapTables(marked.parse(withoutComments(markdown), { async: false }) as string);
 
   const first = layers[0];
   if (!first) throw new Error('the charter has no layer headings');
