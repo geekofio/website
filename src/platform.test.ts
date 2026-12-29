@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { callPath, callSvg, parts, type Crate } from './platform';
+import { callPath, callSvg, type Crate } from './platform';
 
 function crate(name: string, deps: string[], doc = `//! Does ${name} things. More detail.`): Crate {
   const lines = deps.map((d) =>
@@ -20,61 +20,6 @@ const crates = [
   crate('service', ['geekofio-audit', 'geekofio-gateway', 'geekofio-store', 'sqlx']),
   crate('fetch', ['hyper']),
 ];
-
-describe('parts', () => {
-  const list = parts(crates);
-  const part = (name: string) => list.find((p) => p.name === name);
-
-  it('ranks each library above what it builds on', () => {
-    expect(list.map((p) => [p.name, p.rank])).toEqual([
-      ['service', 3],
-      ['store', 2],
-      ['audit', 1],
-      ['gateway', 0],
-      ['fetch', 0],
-    ]);
-  });
-
-  it('keeps only the arrows that another path does not already imply', () => {
-    expect(part('service')?.direct).toEqual(['store']);
-    expect(part('store')?.direct).toEqual(['audit']);
-  });
-
-  it('ignores development dependencies', () => {
-    expect(list.every((p) => !p.uses.includes('ghost'))).toBe(true);
-  });
-
-  it('shows something outside once, on the lowest library that uses it', () => {
-    expect(part('store')?.outside).toEqual(['PostgreSQL']);
-    expect(part('service')?.outside).toEqual([]);
-  });
-
-  it('takes the first sentence of the library documentation', () => {
-    expect(part('audit')?.summary).toBe('Does audit things.');
-  });
-
-  it('refuses a library that does not say what it is', () => {
-    expect(() => parts([crate('mute', [], '#![forbid(unsafe_code)]')])).toThrow(/does not say/);
-  });
-
-  it.each([
-    ['a dotted key', '[dependencies]\ngeekofio-audit.workspace = true\n'],
-    ['a table', '[dependencies.geekofio-audit]\npath = "../audit"\n'],
-    ['a target table', '[target.\'cfg(unix)\'.dependencies]\nsqlx = "1"\n'],
-    ['a quoted key', '[dependencies]\n"geekofio-audit" = { path = "../audit" }\n'],
-    ['an indented key', '[dependencies]\n  geekofio-audit = { path = "../audit" }\n'],
-    [
-      'a renamed package',
-      '[dependencies]\nlog = { package = "geekofio-audit", path = "../audit" }\n',
-    ],
-  ])('refuses a dependency written as %s', (_, manifest) => {
-    expect(() => parts([{ ...crate('odd', []), manifest }])).toThrow(/cannot read/);
-  });
-
-  it('refuses a library that builds on one that is not there', () => {
-    expect(() => parts([crate('lost', ['geekofio-nowhere'])])).toThrow(/unknown nowhere/);
-  });
-});
 
 describe('callPath', () => {
   const said =

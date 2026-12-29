@@ -278,6 +278,18 @@ describe('renderReference', () => {
     );
     const covered = renderReference({ ...sample, charter: charter.split('### 3.9')[0] ?? '' });
     expect(covered).not.toContain('Nothing checks');
+    const second = renderReference({
+      ...sample,
+      policies: {
+        ...sample.policies,
+        permitted: permitted.replace('// Charter 3.8,', '// Charter 3.8 and 3.9,'),
+      },
+    });
+    expect(second).not.toContain('Nothing checks');
+  });
+
+  it('refuses a platform without libraries', () => {
+    expect(() => renderReference({ ...sample, crates: [] })).toThrow(/no libraries/);
   });
 
   it('draws how a decision is made only while the service library says so', () => {

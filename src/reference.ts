@@ -1,5 +1,5 @@
 import { escape, renderBody, withoutComments } from './markdown.ts';
-import { callPath, callSvg, parts, type Crate } from './platform.ts';
+import { callPath, callSvg, type Crate } from './platform.ts';
 import {
   OUTCOMES,
   parseCases,
@@ -158,7 +158,8 @@ function clause(sources: Sources, number: string, cases: Case[], policies: Polic
 }
 
 function status(crates: Crate[], version: string): string {
-  const libraries = count(parts(crates).length, 'library', 'libraries');
+  if (crates.length === 0) throw new Error('the platform has no libraries');
+  const libraries = count(crates.length, 'library', 'libraries');
   const idle = crates.some((c) => c.program) ? '' : ' None of them is a program that runs yet.';
   return `<p>Version ${version} of the platform is ${libraries}.${idle}</p>`;
 }
@@ -175,8 +176,8 @@ function decision(crates: Crate[], version: string): string {
     </section>`;
 }
 
-function unchecked(charter: string, shown: number): string {
-  const rest = (charter.match(/^### \d+\.\d+ /gm)?.length ?? 0) - shown;
+function unchecked(charter: string, cited: number): string {
+  const rest = (charter.match(/^### \d+\.\d+ /gm)?.length ?? 0) - cited;
   if (rest === 0) return '';
   const said =
     rest === 1
@@ -220,6 +221,6 @@ export function renderReference(given: Sources): string {
     </div>
     ${clauses.join('\n')}
     ${decision(sources.crates, sources.platformVersion)}
-    ${unchecked(sources.charter, numbers.length)}
+    ${unchecked(sources.charter, new Set([...numbers, ...policies.flatMap((p) => p.sections)]).size)}
     <p class="soft stamp">This page is built from <a href="${CHARTER}/tree/v${sources.charterVersion}">charter ${sources.charterVersion}</a> and <a href="${PLATFORM}/tree/v${sources.platformVersion}">platform ${sources.platformVersion}</a>. The policies are licensed under the <a href="${CHARTER}/blob/v${sources.charterVersion}/policies/LICENSE">GNU Affero General Public License v3.0</a>.</p>`;
 }
