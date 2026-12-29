@@ -1,5 +1,5 @@
 import { escape, renderBody, withoutComments } from './markdown.ts';
-import { callPath, callSvg, mapSvg, parts, type Crate } from './platform.ts';
+import { callPath, callSvg, type Crate } from './platform.ts';
 import {
   OUTCOMES,
   parseCases,
@@ -26,40 +26,24 @@ const PLATFORM = 'https://github.com/geekofio/platform';
 
 const HANDLING: Record<Outcome, string> = {
   allowed: 'Allowed and logged',
-  waits: 'Waits for a human decision',
+  waits: 'Waits for a person',
   refused: 'Refused and flagged',
 };
-const SHORT: Record<Outcome, string> = {
-  allowed: 'allowed',
-  waits: 'wait for a person',
-  refused: 'refused',
-};
+const SHOWN = 5;
+const WHOLE = 7;
 const SET: Record<Policy['set'], string> = {
   permitted: 'may happen at all',
   autonomous: 'may happen without a person',
 };
 
-function shape(outcome: Outcome, cx: number): string {
-  const ring = `<circle class="ring" cx="${cx}" cy="6" r="4.5"/>`;
-  if (outcome === 'allowed') return `<circle class="fill" cx="${cx}" cy="6" r="4.5"/>`;
-  if (outcome === 'waits') return `${ring}<circle class="fill" cx="${cx}" cy="6" r="1.7"/>`;
-  return `${ring}<path class="ring" d="M${cx - 3.2} 9.2 ${cx + 3.2} 2.8"/>`;
-}
-
 function mark(outcome: Outcome): string {
-  return `<svg class="mark" viewBox="0 0 12 12" aria-hidden="true">${shape(outcome, 6)}</svg>`;
-}
-
-function tally(cases: Case[]): string {
-  return OUTCOMES.map((o) => `${cases.filter((c) => c.outcome === o).length} ${SHORT[o]}`).join(
-    ' · ',
-  );
-}
-
-function strip(cases: Case[]): string {
-  const sorted = OUTCOMES.flatMap((o) => cases.filter((c) => c.outcome === o));
-  const shapes = sorted.map((c, i) => shape(c.outcome, i * 14 + 6)).join('');
-  return `<svg class="strip" viewBox="0 0 ${sorted.length * 14} 12" role="img" aria-label="${tally(cases)}">${shapes}</svg>`;
+  const ring = '<circle class="ring" cx="6" cy="6" r="4.5"/>';
+  const shape = {
+    allowed: '<circle class="fill" cx="6" cy="6" r="4.5"/>',
+    waits: `${ring}<circle class="fill" cx="6" cy="6" r="1.7"/>`,
+    refused: `${ring}<path class="ring" d="M2.8 9.2 9.2 2.8"/>`,
+  }[outcome];
+  return `<svg class="mark" viewBox="0 0 12 12" aria-hidden="true">${shape}</svg>`;
 }
 
 function words(name: string): string {
@@ -110,7 +94,7 @@ function sectionText(charter: string, number: string): { title: string; html: st
   };
 }
 
-function policyRows(sources: Sources, policies: Policy[]): { html: string; total: number } {
+function policyRows(sources: Sources, policies: Policy[]): string {
   const rows: (Policy & { tag: string })[] = [];
   for (const p of policies) {
     for (const n of p.sections)
@@ -129,59 +113,77 @@ function policyRows(sources: Sources, policies: Policy[]): { html: string; total
       return `<details class="policy"><summary><span class="what"><code>${escape(p.id)}</code> <span class="soft">${note} · ${p.tag}</span></span></summary><pre>${escape(p.source)}</pre></details>`;
     })
     .join('');
-  return { html, total: rows.length };
+  const label = count(rows.length, 'policy, with its text', 'policies, with their text');
+  return `<details class="policies"><summary><span class="what">${label}</span></summary>${html}</details>`;
+}
+
+function caseList(cases: Case[]): string {
+  return `<ul class="cases">${cases.map((c) => `<li>${escape(words(c.name))}</li>`).join('')}</ul>`;
+}
+
+function group(outcome: Outcome, cases: Case[]): string {
+  const rest = cases.length > WHOLE ? cases.slice(SHOWN) : [];
+  const more = rest.length
+    ? `<details class="more"><summary><span class="what">${rest.length} more</span></summary>${caseList(rest)}</details>`
+    : '';
+  const listed = cases.length
+    ? `${caseList(cases.slice(0, cases.length - rest.length))}${more}`
+    : '<p class="soft">None.</p>';
+  return `<div class="outcome" data-outcome="${outcome}">
+          <h3>${mark(outcome)} ${HANDLING[outcome]} <span class="total">${cases.length}</span></h3>
+          ${listed}
+        </div>`;
 }
 
 function clause(sources: Sources, number: string, cases: Case[], policies: Policy[]): string {
   const { title, html } = sectionText(sources.charter, number);
-  const rows = policyRows(sources, policies);
-  const sorted = OUTCOMES.flatMap((o) => cases.filter((c) => c.outcome === o));
-  const list = sorted.map((c) => `<li>${mark(c.outcome)} ${escape(words(c.name))}</li>`).join('');
-  const tested = cases.length
-    ? `<h3>Tested by</h3>
-        <p>${count(cases.length, 'case', 'cases')}</p>
-        ${strip(cases)}
-        <p class="soft small">${tally(cases)}</p>
-        <details><summary><span class="what">The cases</span></summary><ul class="cases">${list}</ul></details>`
-    : '';
+  const href = charterHref(sources, number);
+  const groups = OUTCOMES.map((o) =>
+    group(
+      o,
+      cases.filter((c) => c.outcome === o),
+    ),
+  ).join('');
   return `<section class="clause" id="section-${number}">
       <div class="text">
-        <h2><a class="num" href="${charterHref(sources, number)}">${number}</a> ${title}</h2>
+        <h2><a class="num" href="${href}">${number}</a> ${title}</h2>
         ${html}
+        <p class="read"><a href="${href}">Read section ${number} in the charter</a></p>
       </div>
       <aside>
-        ${tested}
-        <h3>Policies</h3>
-        <div class="wide-only">${rows.html}</div>
-        <details class="narrow-only"><summary><span class="what">${count(rows.total, 'policy', 'policies')}</span></summary>${rows.html}</details>
+        ${groups}
+        ${policyRows(sources, policies)}
       </aside>
     </section>`;
 }
 
-function built(crates: Crate[], version: string): string {
-  const list = parts(crates);
-  const path = callPath(crates);
+function status(crates: Crate[], version: string): string {
+  if (crates.length === 0) throw new Error('the platform has no libraries');
+  const libraries = count(crates.length, 'library', 'libraries');
   const idle = crates.some((c) => c.program) ? '' : ' None of them is a program that runs yet.';
-  const tree = `${PLATFORM}/tree/v${version}`;
-  const entries = list
-    .map(
-      (p) =>
-        `<dt><a href="${tree}/crates/${encodeURIComponent(p.name)}">${escape(p.name)}</a></dt><dd>${escape(p.summary)}</dd>`,
-    )
-    .join('');
-  return `<section class="clause" id="built">
+  return `<p>Version ${version} of the platform is ${libraries}.${idle}</p>`;
+}
+
+function decision(crates: Crate[], version: string): string {
+  const path = callPath(crates);
+  if (!path) return '';
+  return `<section class="clause" id="decision">
       <div class="text">
-        <h2>How it is built</h2>
-        <p>Version ${version} of the platform is ${count(list.length, 'library', 'libraries')}.${idle}</p>
-        ${path ? `<figure>${callSvg(path)}</figure>` : ''}
-        <p>An arrow points from a library to the one it builds on.</p>
-        <figure>${mapSvg(list)}</figure>
+        <h2>How a decision is made</h2>
+        <figure>${callSvg(path)}</figure>
+        <p>The code behind these steps is in <a href="${PLATFORM}/tree/v${version}">version ${version} of the platform</a>.</p>
       </div>
-      <aside>
-        <h3>The parts</h3>
-        <dl class="parts">${entries}</dl>
-      </aside>
     </section>`;
+}
+
+function unchecked(charter: string, cited: number): string {
+  const rest = (charter.match(/^### \d+\.\d+ /gm)?.length ?? 0) - cited;
+  if (rest === 0) return '';
+  const said =
+    rest === 1
+      ? 'The other numbered section of the charter is text. Nothing checks it yet.'
+      : `The other ${rest} numbered sections of the charter are text. Nothing checks them yet.`;
+  return `<p class="unchecked">${said}</p>`;
 }
 
 export function renderReference(given: Sources): string {
@@ -200,7 +202,6 @@ export function renderReference(given: Sources): string {
   const numbers = [
     ...new Set([...policies.map((p) => p.sections[0] ?? ''), ...cases.map(home)]),
   ].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
-  const legend = OUTCOMES.map((o) => `<li>${mark(o)} ${HANDLING[o]}</li>`).join('');
   const clauses = numbers.map((n) =>
     clause(
       sources,
@@ -209,13 +210,17 @@ export function renderReference(given: Sources): string {
       policies.filter((p) => p.sections[0] === n),
     ),
   );
+  const written =
+    numbers.length === 1
+      ? '1 section of the charter is written as policies, so that software can check each thing an agent asks to do. It is shown here with the cases that test it.'
+      : `${numbers.length} sections of the charter are written as policies, so that software can check each thing an agent asks to do. Each is shown here with the cases that test it.`;
   return `<div class="intro">
-      <h1>The charter, and what holds it in place</h1>
-      <p>Parts of the charter are written as policies, so that software can check each thing an agent asks to do. Each of those sections is shown here, from the charter that platform ${sources.platformVersion} is built against, beside its policies and the cases that test them.</p>
-      <p>The policies come in two sets: what may happen at all, and what may happen without a person.</p>
-      <ul class="legend">${legend}</ul>
+      <h1>How the rules are enforced</h1>
+      <p>${written} The policies come in two sets: what may happen at all, and what may happen without a person.</p>
+      ${status(sources.crates, sources.platformVersion)}
     </div>
     ${clauses.join('\n')}
-    ${built(sources.crates, sources.platformVersion)}
+    ${decision(sources.crates, sources.platformVersion)}
+    ${unchecked(sources.charter, new Set([...numbers, ...policies.flatMap((p) => p.sections)]).size)}
     <p class="soft stamp">This page is built from <a href="${CHARTER}/tree/v${sources.charterVersion}">charter ${sources.charterVersion}</a> and <a href="${PLATFORM}/tree/v${sources.platformVersion}">platform ${sources.platformVersion}</a>. The policies are licensed under the <a href="${CHARTER}/blob/v${sources.charterVersion}/policies/LICENSE">GNU Affero General Public License v3.0</a>.</p>`;
 }

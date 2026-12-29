@@ -8,7 +8,7 @@ import { charterText, sources, versions } from './src/sources.ts';
 function page(path: string): Page {
   if (path.endsWith('/index.html')) return 'home';
   if (path.endsWith('/charter.html')) return 'charter';
-  if (path.endsWith('/reference.html')) return 'reference';
+  if (path.endsWith('/enforcement.html')) return 'reference';
   return 'none';
 }
 
@@ -42,7 +42,7 @@ export default defineConfig({
     sourcemap: false,
     modulePreload: { polyfill: false },
     rollupOptions: {
-      input: ['index.html', 'charter.html', 'reference.html', '404.html'],
+      input: ['index.html', 'charter.html', 'enforcement.html', '404.html'],
     },
   },
   test: {

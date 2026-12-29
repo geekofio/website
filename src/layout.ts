@@ -14,7 +14,7 @@ export function header(page: Page): string {
       <a class="wordmark" href="/"${current(page, 'home')}>geekofio</a>
       <nav aria-label="Site">
         <a href="/charter"${current(page, 'charter')}>Charter</a>
-        <a href="/reference"${current(page, 'reference')}>Reference</a>
+        <a href="/enforcement"${current(page, 'reference')}>Enforcement</a>
         <a href="${ORG}">GitHub</a>
       </nav>
     </header>`;
