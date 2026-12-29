@@ -110,6 +110,28 @@ test('every page gives the contact address', async ({ page }) => {
   );
 });
 
+test('the footer is one row beside the licence on a wide screen', async ({ page }) => {
+  await page.goto('/');
+  const footer = page.locator('footer.site');
+  await expect(footer.getByRole('link', { name: 'Source' })).toHaveAttribute(
+    'href',
+    'https://github.com/geekofio/website',
+  );
+  await expect(footer.getByRole('link', { name: 'CC BY-SA 4.0' })).toHaveAttribute(
+    'href',
+    'https://creativecommons.org/licenses/by-sa/4.0/',
+  );
+  if ((page.viewportSize()?.width ?? 0) < 768) return;
+  const links = await footer.locator('nav').boundingBox();
+  const licence = await footer.locator('p').boundingBox();
+  expect(links).not.toBeNull();
+  expect(licence).not.toBeNull();
+  if (!links || !licence) return;
+  expect(licence.x).toBeGreaterThanOrEqual(links.x + links.width);
+  expect(licence.y).toBeLessThan(links.y + links.height);
+  expect(links.y).toBeLessThan(licence.y + licence.height);
+});
+
 test('the charter page shows the charter as written', async ({ page }) => {
   await page.goto('/charter');
   const layers = charter.match(/^## Layer \d+: /gm)?.length ?? 0;
