@@ -1,0 +1,126 @@
+import { readFileSync } from 'node:fs';
+import { expect, test, type Page } from '@playwright/test';
+import { renderReference, type Sources } from '../../src/reference.ts';
+import { sources } from '../../src/sources.ts';
+import { rebuilt, shot, fitsWidth } from './helpers.ts';
+
+const fixture = sources('tests/fixtures/sources');
+const IDS = [
+  'lease-and-stop',
+  'forbidden-actions',
+  'human-decisions',
+  'record',
+  'limits',
+  'one-step',
+];
+const WIDTHS: Record<string, number> = { mobile: 375, tablet: 768, desktop: 1024 };
+
+// The built page, with its stylesheet and headers, holding what the fixtures render.
+async function open(page: Page, given: Sources): Promise<void> {
+  const main = renderReference(given);
+  await page.route('**/enforcement', async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replace(
+      /(<main class="reference">)[\s\S]*(<\/main>)/,
+      (_, start: string, end: string) => `${start}${main}${end}`,
+    );
+    await route.fulfill({ response, body });
+  });
+  await page.goto('/enforcement');
+}
+
+async function tappable(page: Page, selector: string): Promise<void> {
+  const found = page.locator(selector);
+  expect(await found.count(), selector).toBeGreaterThan(0);
+  for (const target of await found.all()) {
+    if (!(await target.isVisible())) continue;
+    const box = await target.boundingBox();
+    expect(box?.height, selector).toBeGreaterThanOrEqual(44);
+  }
+}
+
+test('the page by safeguard fits and reads at each width', async ({ page }, info) => {
+  const blocked: string[] = [];
+  page.on('console', (message) => {
+    if (message.text().includes('Content Security Policy')) blocked.push(message.text());
+  });
+  const width = WIDTHS[info.project.name] ?? 375;
+  if (info.project.name === 'desktop') await page.setViewportSize({ width, height: 800 });
+  await open(page, fixture);
+
+  await expect(page.locator('.safeguards a')).toHaveCount(IDS.length);
+  await expect(page.locator('details[open]')).toHaveCount(0);
+  for (const target of ['.safeguards a', 'main summary', '.shown a', '.steps .links a', '.read a'])
+    await tappable(page, target);
+  await fitsWidth(page);
+  await shot(page, `safeguards-${width}`);
+
+  for (const summary of await page.locator('main summary').all())
+    if (await summary.isVisible()) await summary.click();
+  await expect(page.locator('main details:not([open])')).toHaveCount(0);
+  await tappable(page, 'main summary');
+  await fitsWidth(page);
+  await shot(page, `safeguards-${width}-open`);
+  expect(blocked).toEqual([]);
+
+  if (info.project.name !== 'desktop') return;
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await fitsWidth(page);
+  await shot(page, 'safeguards-1280-open');
+});
+
+test('each row of the summary reaches its section', async ({ page }) => {
+  await open(page, fixture);
+  for (const id of IDS) {
+    await page.locator(`.safeguards a[href="#${id}"]`).click();
+    expect(new URL(page.url()).hash).toBe(`#${id}`);
+    await expect(page.locator(`section[id="${id}"] h2`)).toBeInViewport();
+  }
+});
+
+test('the folded policies open from the keyboard', async ({ page }) => {
+  await open(page, fixture);
+  const rules = page.locator('#human-decisions details.rules');
+  const summary = rules.locator(':scope > summary');
+  await summary.focus();
+  await expect(summary).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(rules).toHaveAttribute('open', '');
+  await expect(rules.locator('.outcome').first()).toBeVisible();
+  await page.keyboard.press('Tab');
+  await expect(rules.locator('details.policies > summary')).toBeFocused();
+});
+
+const FALLBACKS: [string, Sources, string][] = [
+  ['no-status', { ...fixture, status: undefined }, 'does not yet publish what it enforces'],
+  [
+    'old-charter',
+    { ...fixture, shownCharter: fixture.charter },
+    'does not yet list the safeguards',
+  ],
+];
+
+for (const [name, given, said] of FALLBACKS)
+  test(`the fallback for ${name} shows the policies and says why`, async ({ page }, info) => {
+    test.skip(info.project.name !== 'mobile', 'checked at the narrowest width');
+    await open(page, given);
+    await expect(page.locator('.notice')).toContainText(said);
+    await expect(page.locator('.notice')).toBeInViewport();
+    await expect(page.locator('section.clause[id^="section-"]')).toHaveCount(3);
+    await fitsWidth(page);
+    await shot(page, `fallback-${name}-375`);
+  });
+
+test('the fetched releases lay out by safeguard once both publish one', async ({ page }) => {
+  test.skip(!rebuilt(), 'the releases shown do not yet publish safeguards');
+  await page.goto('/enforcement');
+  await expect(page.locator('.safeguards a')).toHaveCount(IDS.length);
+  await expect(page.locator('.floors li')).toHaveCount(10);
+  const cases = JSON.parse(
+    readFileSync('vendor/platform/charter/policies/tests/cases.json', 'utf8'),
+  ) as unknown[];
+  await expect(page.locator('.outcome .cases li')).toHaveCount(cases.length);
+  await tappable(page, 'main summary');
+  await fitsWidth(page);
+  await shot(page, 'safeguards-released');
+});

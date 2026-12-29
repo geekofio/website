@@ -1,13 +1,8 @@
 import { readFileSync } from 'node:fs';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { fitsWidth, rebuilt, shot } from './helpers.ts';
 
-async function shot(page: Page, name: string): Promise<void> {
-  await page.evaluate(() => document.fonts.ready);
-  await page.screenshot({
-    path: `test-results/screens/${test.info().project.name}-${name}.png`,
-    fullPage: !name.startsWith('charter'),
-  });
-}
+const SAFEGUARDS_SHOWN = 'the fetched releases are laid out by safeguard';
 
 const charter = readFileSync('vendor/charter/CHARTER.md', 'utf8');
 const enforced = readFileSync('vendor/platform/charter/CHARTER.md', 'utf8');
@@ -16,13 +11,6 @@ const cases = JSON.parse(
 ) as unknown[];
 const sections = (text: string): string[] =>
   [...text.matchAll(/^### (\d+\.\d+) /gm)].map(([, n = '']) => n);
-
-async function fitsWidth(page: Page): Promise<void> {
-  const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-  );
-  expect(overflow).toBeLessThanOrEqual(0);
-}
 
 test('the home page says what geekofio is and leads to the charter', async ({ page }) => {
   await page.goto('/');
@@ -167,6 +155,7 @@ test('a section number is a link to that section', async ({ page }) => {
 });
 
 test('the enforcement page shows each section beside its cases and policies', async ({ page }) => {
+  test.skip(rebuilt(), SAFEGUARDS_SHOWN);
   const blocked: string[] = [];
   page.on('console', (message) => {
     if (message.text().includes('Content Security Policy')) blocked.push(message.text());
@@ -232,6 +221,7 @@ test('the old reference address lands on enforcement', async ({ page }) => {
 test('an enforcement section number leads to that section of the charter it quotes', async ({
   page,
 }) => {
+  test.skip(rebuilt(), SAFEGUARDS_SHOWN);
   await page.goto('/enforcement');
   const number = page.locator('section.clause[id^="section-"] a.num').first();
   const id = (await number.textContent()) ?? '';
