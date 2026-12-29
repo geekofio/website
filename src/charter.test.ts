@@ -97,6 +97,7 @@ describe('the fetched charter', () => {
       .replaceAll('&amp;', '&')
       .replace(/\s+/g, ' ');
     const pieces = source
+      .replace(/<!--[\s\S]*?-->/g, '')
       .split('\n')
       .filter((line) => line.trim() !== '' && !/^\|[-| ]+\|$/.test(line))
       .flatMap((line) => (line.startsWith('|') ? line.split('|') : [line]))
