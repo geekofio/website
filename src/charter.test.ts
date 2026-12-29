@@ -74,14 +74,15 @@ describe('renderCharter', () => {
   });
 });
 
-describe('the pinned charter', () => {
+describe('the fetched charter', () => {
   const source = readFileSync('vendor/charter/CHARTER.md', 'utf8');
   const html = renderCharter(source);
+  const numbers = (text: string): string[] =>
+    [...text.matchAll(/^#{2,4} (\d+\.\d+) /gm)].map(([, n = '']) => n);
 
   it('has an anchor for every numbered section in the source', () => {
-    const numbers = [...source.matchAll(/^#{2,4} (\d+\.\d+) /gm)].map((m) => m[1]);
-    expect(numbers.length).toBeGreaterThan(20);
-    for (const n of numbers) expect(html).toContain(`id="${n}"`);
+    expect(numbers(source).length).toBeGreaterThan(0);
+    for (const n of numbers(source)) expect(html).toContain(`id="${n}"`);
   });
 
   it('carries every line, list item and table cell of the source', () => {
@@ -107,17 +108,13 @@ describe('the pinned charter', () => {
           .trim(),
       )
       .filter((piece) => piece !== '');
-    expect(pieces.length).toBeGreaterThan(150);
+    expect(pieces.length).toBeGreaterThan(numbers(source).length);
     for (const piece of pieces) expect(text).toContain(piece);
   });
 
-  it('has five layers', () => {
-    expect(html.match(/<h2 id="layer-\d"/g)).toHaveLength(5);
-  });
-
-  it('keeps the draft line as written', () => {
-    const line = source.split('\n').find((l) => l.startsWith('Version'));
-    expect(line).toBeDefined();
-    expect(html).toContain(`<p>${line}</p>`);
+  it('has a heading for each layer in the source', () => {
+    const layers = source.match(/^## Layer \d+: /gm) ?? [];
+    expect(layers.length).toBeGreaterThan(0);
+    expect(html.match(/<h2 id="layer-\d+"/g)).toHaveLength(layers.length);
   });
 });

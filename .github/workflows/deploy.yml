@@ -40,7 +40,7 @@ jobs:
           if [ "$newest" = "$live" ]; then
             exit 0
           fi
-          passed=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$GITHUB_SHA" --status success --json databaseId --jq length)
+          passed=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch main --event push --commit "$GITHUB_SHA" --status success --json databaseId --jq length)
           if [ "$passed" = 0 ]; then
             echo "::error::a newer release is out, but CI has not passed on the tip of main"
             exit 1
@@ -50,7 +50,7 @@ jobs:
   deploy:
     needs: newer
     if: >-
-      always() && (
+      !cancelled() && (
       (github.event_name == 'schedule' && needs.newer.outputs.deploy == 'true') ||
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
       (github.event.workflow_run.conclusion == 'success' &&
@@ -123,6 +123,12 @@ jobs:
           curl -fsS --retry 30 --retry-all-errors --retry-delay 10 "$URL/" | grep -q 'Reliable livelihoods'
           curl -fsS --retry 5 --retry-all-errors --retry-delay 5 "$URL/charter" | grep -q 'id="layer-1"'
           curl -fsS --retry 5 --retry-all-errors --retry-delay 5 "$URL/api/health" | grep -q '"ok":true'
-          [ "$(curl -fsS --retry 30 --retry-all-errors --retry-delay 10 "$URL/version.json" | jq -cS .)" = "$(jq -cS . dist/version.json)" ]
+          built=$(jq -cS . dist/version.json)
+          for _ in $(seq 1 30); do
+            live=$(curl -fsS "$URL/version.json" | jq -cS . || true)
+            [ "$live" = "$built" ] && break
+            sleep 10
+          done
+          [ "$live" = "$built" ] || { echo "the live site shows $live, and this build is $built"; exit 1; }
           [ "$(curl -sS --retry 30 --retry-all-errors --retry-delay 10 -o /dev/null -w '%{http_code} %{redirect_url}' https://www.geekofio.com/charter)" = "301 $URL/charter" ]
           [ "$(curl -sS --retry 5 --retry-all-errors --retry-delay 5 -o /dev/null -w '%{http_code} %{redirect_url}' http://geekofio.com/charter)" = "301 $URL/charter" ]

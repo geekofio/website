@@ -534,6 +534,10 @@ figure {
     column-gap: 4rem;
   }
 
+  .clause > * {
+    min-width: 0;
+  }
+
   .clause aside {
     margin-top: 0.4rem;
     padding-left: 1.25rem;
