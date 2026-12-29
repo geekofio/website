@@ -1,14 +1,14 @@
-import { readFileSync } from 'node:fs';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { renderCharter } from './src/charter.ts';
 import { footer, header, type Page } from './src/layout.ts';
-
-const CHARTER = 'vendor/charter/CHARTER.md';
+import { renderReference } from './src/reference.ts';
+import { charterText, sources } from './src/sources.ts';
 
 function page(path: string): Page {
   if (path.endsWith('/index.html')) return 'home';
   if (path.endsWith('/charter.html')) return 'charter';
+  if (path.endsWith('/reference.html')) return 'reference';
   return 'none';
 }
 
@@ -21,7 +21,8 @@ function pages(): Plugin {
         return html
           .replace('<!--header-->', header(page(ctx.path)))
           .replace('<!--footer-->', footer())
-          .replace('<!--charter-->', () => renderCharter(readFileSync(CHARTER, 'utf8')));
+          .replace('<!--charter-->', () => renderCharter(charterText()))
+          .replace('<!--reference-->', () => renderReference(sources()));
       },
     },
   };
@@ -34,7 +35,7 @@ export default defineConfig({
     sourcemap: false,
     modulePreload: { polyfill: false },
     rollupOptions: {
-      input: ['index.html', 'charter.html', '404.html'],
+      input: ['index.html', 'charter.html', 'reference.html', '404.html'],
     },
   },
   test: {

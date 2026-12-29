@@ -1,3 +1,6 @@
 [submodule "vendor/charter"]
 	path = vendor/charter
 	url = https://github.com/geekofio/charter.git
+[submodule "vendor/platform"]
+	path = vendor/platform
+	url = https://github.com/geekofio/platform.git

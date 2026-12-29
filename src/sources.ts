@@ -1,0 +1,59 @@
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import type { Sources } from './reference.ts';
+
+function read(path: string): string {
+  return readFileSync(path, 'utf8');
+}
+
+function version(repo: string): string {
+  const manifest = JSON.parse(read(`${repo}/.release-please-manifest.json`)) as Record<
+    string,
+    string
+  >;
+  const found = manifest['.'];
+  if (!found) throw new Error(`${repo} does not record its version`);
+  return found;
+}
+
+export function isProgram(dir: string, manifest: string): boolean {
+  return (
+    existsSync(`${dir}/src/main.rs`) ||
+    existsSync(`${dir}/src/bin`) ||
+    /^\[\[bin\]\]/m.test(manifest)
+  );
+}
+
+export function charterText(vendor = 'vendor'): string {
+  return read(`${vendor}/charter/CHARTER.md`);
+}
+
+export function sources(vendor = 'vendor'): Sources {
+  const PLATFORM = `${vendor}/platform`;
+  // The reference page shows the charter the pinned platform is built against.
+  const ENFORCED = `${PLATFORM}/charter`;
+  const crates = readdirSync(`${PLATFORM}/crates`, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map(({ name }) => {
+      const dir = `${PLATFORM}/crates/${name}`;
+      const manifest = read(`${dir}/Cargo.toml`);
+      return {
+        name,
+        manifest,
+        lib: read(`${dir}/src/lib.rs`),
+        program: isProgram(dir, manifest),
+      };
+    });
+  return {
+    charter: read(`${ENFORCED}/CHARTER.md`),
+    shownCharter: charterText(vendor),
+    charterVersion: version(ENFORCED),
+    platformVersion: version(PLATFORM),
+    policies: {
+      permitted: read(`${ENFORCED}/policies/permitted.cedar`),
+      autonomous: read(`${ENFORCED}/policies/autonomous.cedar`),
+      schema: read(`${ENFORCED}/policies/schema.cedarschema`),
+      cases: read(`${ENFORCED}/policies/tests/cases.json`),
+    },
+    crates,
+  };
+}
