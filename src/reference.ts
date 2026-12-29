@@ -30,6 +30,7 @@ const HANDLING: Record<Outcome, string> = {
   refused: 'Refused and flagged',
 };
 const SHOWN = 5;
+const WHOLE = 7;
 const SET: Record<Policy['set'], string> = {
   permitted: 'may happen at all',
   autonomous: 'may happen without a person',
@@ -121,12 +122,12 @@ function caseList(cases: Case[]): string {
 }
 
 function group(outcome: Outcome, cases: Case[]): string {
-  const rest = cases.slice(SHOWN);
+  const rest = cases.length > WHOLE ? cases.slice(SHOWN) : [];
   const more = rest.length
     ? `<details class="more"><summary><span class="what">${rest.length} more</span></summary>${caseList(rest)}</details>`
     : '';
   const listed = cases.length
-    ? `${caseList(cases.slice(0, SHOWN))}${more}`
+    ? `${caseList(cases.slice(0, cases.length - rest.length))}${more}`
     : '<p class="soft">None.</p>';
   return `<div class="outcome" data-outcome="${outcome}">
           <h3>${mark(outcome)} ${HANDLING[outcome]} <span class="total">${cases.length}</span></h3>
@@ -210,8 +211,8 @@ export function renderReference(given: Sources): string {
   );
   const written =
     numbers.length === 1
-      ? '1 section of the charter is written as policies that software checks before an agent acts. It is shown here with the cases that test it.'
-      : `${numbers.length} sections of the charter are written as policies that software checks before an agent acts. Each is shown here with the cases that test it.`;
+      ? '1 section of the charter is written as policies, so that software can check each thing an agent asks to do. It is shown here with the cases that test it.'
+      : `${numbers.length} sections of the charter are written as policies, so that software can check each thing an agent asks to do. Each is shown here with the cases that test it.`;
   return `<div class="intro">
       <h1>How the rules are enforced</h1>
       <p>${written} The policies come in two sets: what may happen at all, and what may happen without a person.</p>

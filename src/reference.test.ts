@@ -217,9 +217,9 @@ describe('renderReference', () => {
     expect(groups(page).reduce((sum, g) => sum + g.total, 0)).toBe(cases.length + 7);
   });
 
-  it('shows five cases of a group and puts the rest behind a count', () => {
-    const full = groups(part('3.3', withCases(4)))[0];
-    expect(full?.open).toHaveLength(5);
+  it('shows a group of up to seven whole, and five of a longer one', () => {
+    const full = groups(part('3.3', withCases(6)))[0];
+    expect(full?.open).toHaveLength(7);
     expect(full?.summary).toBeUndefined();
     const over = groups(part('3.3', withCases(7)))[0];
     expect(over?.total).toBe(8);
