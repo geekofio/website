@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.0](https://github.com/geekofio/website/compare/v0.2.0...v0.3.0) (2026-12-29)
+
+
+### Features
+
+* build from the newest charter and platform releases ([#14](https://github.com/geekofio/website/issues/14)) ([e89417a](https://github.com/geekofio/website/commit/e89417ada12d0b9031f681ee1fabfa1bd1fe0414))
+* show platform 0.2.0 on the reference page ([#12](https://github.com/geekofio/website/issues/12)) ([48a1d66](https://github.com/geekofio/website/commit/48a1d667601c1facdf02ac2181ec6bbb8285c2ef))
+
 ## [0.2.0](https://github.com/geekofio/website/compare/v0.1.1...v0.2.0) (2026-12-29)
 
 
