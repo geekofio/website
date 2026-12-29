@@ -64,10 +64,25 @@ test('the header links are large enough to tap', async ({ page }) => {
     const box = await link.boundingBox();
     expect(box?.height).toBeGreaterThanOrEqual(44);
   }
-  await expect(page.getByRole('link', { name: 'GitHub' })).toHaveAttribute(
+  await expect(page.locator('header.site').getByRole('link', { name: 'GitHub' })).toHaveAttribute(
     'href',
     'https://github.com/geekofio',
   );
+});
+
+test('every page gives the contact address', async ({ page }) => {
+  for (const path of ['/', '/charter', '/reference']) {
+    await page.goto(path);
+    const link = page.locator('footer.site').getByRole('link', { name: 'hello@geekofio.com' });
+    await expect(link, path).toHaveAttribute('href', 'mailto:hello@geekofio.com');
+    const box = await link.boundingBox();
+    expect(box?.height, path).toBeGreaterThanOrEqual(44);
+  }
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Contact' })).toBeVisible();
+  await expect(
+    page.getByRole('main').getByRole('link', { name: 'hello@geekofio.com' }),
+  ).toHaveAttribute('href', 'mailto:hello@geekofio.com');
 });
 
 test('the charter page shows the charter as written', async ({ page }) => {
