@@ -64,7 +64,47 @@ test('the header links are large enough to tap', async ({ page }) => {
     const box = await link.boundingBox();
     expect(box?.height).toBeGreaterThanOrEqual(44);
   }
-  await expect(page.getByRole('link', { name: 'GitHub' })).toHaveAttribute(
+  await expect(page.locator('header.site').getByRole('link', { name: 'GitHub' })).toHaveAttribute(
+    'href',
+    'https://github.com/geekofio',
+  );
+});
+
+test('every page gives the contact address', async ({ page }) => {
+  for (const path of ['/', '/charter', '/reference', '/no-such-page']) {
+    await page.goto(path);
+    await page.evaluate(() => document.fonts.ready);
+    const link = page.locator('footer.site').getByRole('link', { name: 'hello@geekofio.com' });
+    await expect(link, path).toHaveAttribute('href', 'mailto:hello@geekofio.com');
+    const lines = await page.locator('footer.site a').evaluateAll((links) =>
+      links.map((a) =>
+        [...a.getClientRects()].map((r) => ({
+          top: r.top,
+          bottom: r.bottom,
+          left: r.left,
+          right: r.right,
+        })),
+      ),
+    );
+    for (const [i, rects] of lines.entries()) {
+      for (const rect of rects) {
+        expect(rect.bottom - rect.top, path).toBeGreaterThanOrEqual(44);
+        for (const other of lines.slice(i + 1).flat()) {
+          const apart =
+            Math.min(rect.bottom, other.bottom) <= Math.max(rect.top, other.top) ||
+            Math.min(rect.right, other.right) <= Math.max(rect.left, other.left);
+          expect(apart, path).toBe(true);
+        }
+      }
+    }
+  }
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Contact' })).toBeVisible();
+  await expect(
+    page.getByRole('main').getByRole('link', { name: 'hello@geekofio.com' }),
+  ).toHaveAttribute('href', 'mailto:hello@geekofio.com');
+  await expect(page.getByRole('main')).toContainText('Security tab of the affected repository');
+  await expect(page.getByRole('main').getByRole('link', { name: 'GitHub' })).toHaveAttribute(
     'href',
     'https://github.com/geekofio',
   );

@@ -2,6 +2,7 @@ export type Page = 'home' | 'charter' | 'reference' | 'none';
 
 const SOURCE = 'https://github.com/geekofio/website';
 const ORG = 'https://github.com/geekofio';
+const CONTACT = 'hello@geekofio.com';
 const CHARTER_LICENCE = 'https://creativecommons.org/licenses/by-sa/4.0/';
 
 function current(page: Page, own: Page): string {
@@ -21,6 +22,7 @@ export function header(page: Page): string {
 
 export function footer(): string {
   return `<footer class="site">
+      <p><a href="mailto:${CONTACT}">${CONTACT}</a></p>
       <p><a href="${SOURCE}">Source of this site</a></p>
       <p>
         The charter text is licensed under
