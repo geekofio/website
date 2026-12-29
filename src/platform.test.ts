@@ -1,25 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { callPath, callSvg, type Crate } from './platform';
 
-function crate(name: string, deps: string[], doc = `//! Does ${name} things. More detail.`): Crate {
-  const lines = deps.map((d) =>
-    d.startsWith('geekofio-') ? `${d} = { path = "../x", version = "0.1.0" }` : `${d} = "1"`,
-  );
-  return {
-    name,
-    manifest: `[package]\nname = "geekofio-${name}"\n\n[dependencies]\n${lines.join('\n')}\n\n[dev-dependencies]\ngeekofio-ghost = "1"\n`,
-    lib: `${doc}\n\n#![forbid(unsafe_code)]\n`,
-    program: false,
-  };
+function crate(name: string, doc = `//! Does ${name} things. More detail.`): Crate {
+  return { name, lib: `${doc}\n\n#![forbid(unsafe_code)]\n`, program: false };
 }
 
-const crates = [
-  crate('gateway', ['cedar-policy']),
-  crate('audit', ['geekofio-gateway']),
-  crate('store', ['geekofio-audit', 'geekofio-gateway', 'sqlx']),
-  crate('service', ['geekofio-audit', 'geekofio-gateway', 'geekofio-store', 'sqlx']),
-  crate('fetch', ['hyper']),
-];
+const crates = [crate('gateway'), crate('audit'), crate('store'), crate('service'), crate('fetch')];
 
 describe('callPath', () => {
   const said =
@@ -30,7 +16,7 @@ describe('callPath', () => {
   });
 
   it('reads the steps and the endings from the service library', () => {
-    const path = callPath([crate('service', [], said)]);
+    const path = callPath([crate('service', said)]);
     expect(path).toEqual({
       steps: ['decided', 'logged'],
       ends: ['permitted', 'held for the steward', 'refused'],
@@ -42,7 +28,7 @@ describe('callPath', () => {
 
   it('reads endings joined with a comma before or, and escapes them', () => {
     const doc = '//! Every call an agent makes is checked, and then kept, held <here>, or dropped.';
-    expect(callPath([crate('service', [], doc)])?.ends).toEqual([
+    expect(callPath([crate('service', doc)])?.ends).toEqual([
       'kept',
       'held &lt;here&gt;',
       'dropped',

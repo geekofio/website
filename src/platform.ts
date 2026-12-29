@@ -2,7 +2,6 @@ import { escape } from './markdown.ts';
 
 export interface Crate {
   name: string;
-  manifest: string;
   lib: string;
   program: boolean;
 }
@@ -20,7 +19,7 @@ function crateDoc(lib: string): string {
 }
 
 const WIDTH = 340;
-const BOX = { w: 92, h: 30 };
+const BOX_HEIGHT = 30;
 
 function round(n: number): string {
   return String(Math.round(n * 10) / 10);
@@ -62,10 +61,10 @@ export function callSvg(path: CallPath): string {
   for (const step of path.steps) {
     out.push(
       `<path class="line" d="M${mid} ${y}V${y + 22}"/>`,
-      `<rect class="box" x="${mid - 60}" y="${y + 22}" width="120" height="${BOX.h}"/>`,
+      `<rect class="box" x="${mid - 60}" y="${y + 22}" width="120" height="${BOX_HEIGHT}"/>`,
       `<text class="strong" x="${mid}" y="${y + 42}" text-anchor="middle">${step}</text>`,
     );
-    y += 22 + BOX.h;
+    y += 22 + BOX_HEIGHT;
   }
   const xs = path.ends.map((_, i) => ((i + 0.5) * WIDTH) / path.ends.length);
   const fork = y + 22;

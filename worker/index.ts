@@ -19,7 +19,10 @@ export default {
     }
     if (/^\/reference(\.html|\/)?$/.test(url.pathname)) {
       url.pathname = '/enforcement';
-      return new Response(null, { status: 301, headers: { Location: url.toString() } });
+      return new Response(null, {
+        status: 301,
+        headers: { Location: url.toString(), 'Strict-Transport-Security': HSTS },
+      });
     }
     if (url.pathname === '/api/health') return Response.json({ ok: true });
     if (url.pathname.startsWith('/api/')) {

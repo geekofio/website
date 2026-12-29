@@ -177,8 +177,10 @@ test('the enforcement page shows each section beside its cases and policies', as
   const shown = page.locator('section.clause[id^="section-"]');
   const total = await shown.count();
   expect(total).toBeGreaterThan(0);
-  await expect(page.locator('.intro')).toContainText(`${total} sections of the charter`);
-  await expect(page.locator('.intro')).toContainText(/of the platform is \d+ libraries\./);
+  await expect(page.locator('.intro')).toContainText(
+    `${total} ${total === 1 ? 'section' : 'sections'} of the charter`,
+  );
+  await expect(page.locator('.intro')).toContainText(/of the platform is \d+ librar(y|ies)\./);
   await expect(page.locator('.outcome')).toHaveCount(total * 3);
   await expect(page.locator('.cases li')).toHaveCount(cases.length);
   const first = shown.first();

@@ -40,6 +40,7 @@ describe('the worker', () => {
       const response = await get(`https://geekofio.com${path}?a=1`);
       expect(response.status, path).toBe(301);
       expect(response.headers.get('location'), path).toBe('https://geekofio.com/enforcement?a=1');
+      expect(response.headers.get('strict-transport-security'), path).toBe('max-age=31536000');
     }
   });
 

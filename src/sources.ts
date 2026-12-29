@@ -45,7 +45,6 @@ export function sources(vendor = 'vendor'): Sources {
       const manifest = read(`${dir}/Cargo.toml`);
       return {
         name,
-        manifest,
         lib: read(`${dir}/src/lib.rs`),
         program: isProgram(dir, manifest),
       };

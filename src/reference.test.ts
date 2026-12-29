@@ -95,13 +95,11 @@ const sample: Sources = {
   crates: [
     {
       name: 'gateway',
-      manifest: manifest('cedar-policy = "4"\n'),
       lib: '//! Decides. More.\n',
       program: false,
     },
     {
       name: 'store',
-      manifest: manifest('geekofio-gateway = { path = "../gateway" }\nsqlx = "1"\n'),
       lib: '//! Keeps state.\n',
       program: false,
     },
@@ -263,6 +261,17 @@ describe('renderReference', () => {
       },
     });
     expect(fewer).toContain('<p>2 sections of the charter are written as policies');
+    const one = renderReference({
+      ...sample,
+      policies: {
+        ...sample.policies,
+        permitted: permitted
+          .replace('// Charter 3.8,', '// Charter 3.3,')
+          .replaceAll('3.2 and 3.3', '3.3'),
+        autonomous: autonomous.replaceAll('3.2 and 3.3', '3.3'),
+      },
+    });
+    expect(one).toContain('<p>1 section of the charter is written as policies');
   });
 
   it('counts the numbered sections that nothing checks', () => {
@@ -300,7 +309,6 @@ describe('renderReference', () => {
         ...sample.crates,
         {
           name: 'service',
-          manifest: manifest(''),
           lib: '//! Serves. Every call an agent makes is checked, and then kept or dropped.\n',
           program: false,
         },
@@ -496,6 +504,7 @@ describe('the fetched releases', () => {
       ...parsePolicies(fetched.policies.autonomous, 'autonomous'),
     ])
       expect(page).toContain(`<code>${p.id}</code>`);
-    expect(page).toContain(`is ${fetched.crates.length} libraries.`);
+    const n = fetched.crates.length;
+    expect(page).toContain(`is ${n} ${n === 1 ? 'library' : 'libraries'}.`);
   });
 });
