@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/geekofio/website/compare/v0.1.1...v0.2.0) (2026-12-29)
+
+
+### Features
+
+* add a reference page built from the charter's policies and the platform ([#10](https://github.com/geekofio/website/issues/10)) ([92099c0](https://github.com/geekofio/website/commit/92099c0e5e856b6acdc749e1b5e1ac66f2b15743))
+
 ## [0.1.1](https://github.com/geekofio/website/compare/v0.1.0...v0.1.1) (2026-12-28)
 
 
