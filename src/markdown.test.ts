@@ -69,3 +69,54 @@ describe('comments in the source', () => {
     expect(renderBody('<!-- open <b>bold</b>')).toContain('&lt;b&gt;bold&lt;/b&gt;');
   });
 });
+
+describe('markup in the source', () => {
+  it('is shown as text after a raw code, pre, kbd or script tag too', () => {
+    for (const tag of ['code', 'pre', 'kbd', 'script']) {
+      const html = renderBody(`a <${tag}> <img src=x onerror=alert(1) b`);
+      expect(html, tag).toBe(`<p>a &lt;${tag}&gt; &lt;img src=x onerror=alert(1) b</p>\n`);
+    }
+    expect(renderBody('| a |\n|---|\n| <code> <img src=x |')).toContain('&lt;img src=x');
+  });
+
+  it('is shown as text in a charter heading and the list of layers', () => {
+    const html = renderCharter('# t\n\n## Layer 1: A <code> <img src=x\n\nz <kbd> <svg onload=1\n');
+    expect(html).not.toMatch(/<(img|svg)\b/);
+    expect(html.match(/&lt;img src=x/g)).toHaveLength(2);
+  });
+
+  it('keeps entities, quotes and escapes reading as they did', () => {
+    expect(renderBody('Tom & Jerry\'s "show" &amp; more \\< less')).toBe(
+      '<p>Tom &amp; Jerry&#39;s &quot;show&quot; &amp; more &lt; less</p>\n',
+    );
+    expect(renderBody('Use `<b>` and **bold** and *em*.')).toBe(
+      '<p>Use <code>&lt;b&gt;</code> and <strong>bold</strong> and <em>em</em>.</p>\n',
+    );
+  });
+
+  it('links only to web, mail and same-site addresses, and shows no images', () => {
+    expect(renderBody('[a](https://example.com/?q="x")')).toBe(
+      '<p><a href="https://example.com/?q=&quot;x&quot;">a</a></p>\n',
+    );
+    expect(renderBody('[b](/charter#3.2) [c](#top) [d](mailto:x@example.com)')).toContain(
+      '<a href="/charter#3.2">b</a> <a href="#top">c</a> <a href="mailto:x@example.com">d</a>',
+    );
+    for (const bad of [
+      'javascript:alert(1)',
+      'data:text/html,x',
+      '//evil.example/x',
+      'JaVaScRiPt:x',
+      '/\\evil.example',
+      '/&#47;evil.example',
+      '/&sol;evil.example',
+      '/&Tab;/evil.example',
+      '</\t/evil.example>',
+    ])
+      expect(renderBody(`[click](${bad})`), bad).toBe('<p>click</p>\n');
+    expect(renderBody('![alt <b>](https://example.com/x.png "t")')).toBe('<p>alt &lt;b&gt;</p>\n');
+    expect(renderBody('![the **new** logo \\*](x.png)')).toBe('<p>the new logo *</p>\n');
+    expect(renderBody('<https://example.com>')).toBe(
+      '<p><a href="https://example.com">https://example.com</a></p>\n',
+    );
+  });
+});

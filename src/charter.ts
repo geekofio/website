@@ -1,5 +1,5 @@
 import { Marked, type Tokens } from 'marked';
-import { escape, withoutComments, wrapTables } from './markdown.ts';
+import { safe, withoutComments, wrapTables } from './markdown.ts';
 
 interface Layer {
   id: string;
@@ -27,9 +27,7 @@ export function renderCharter(markdown: string): string {
   const marked = new Marked({
     gfm: true,
     renderer: {
-      html({ text }: Tokens.HTML | Tokens.Tag): string {
-        return escape(text);
-      },
+      ...safe,
       heading({ tokens, text, depth }: Tokens.Heading): string {
         const inline = this.parser.parseInline(tokens);
         const layer = /^(Layer (\d+)): (.+)$/s.exec(inline);
