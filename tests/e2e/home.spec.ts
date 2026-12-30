@@ -88,11 +88,6 @@ test('the home page dates its status and leaves nothing unfilled', async ({ page
   const main = page.getByRole('main');
   const time = main.locator('.status time');
   const day = (await time.getAttribute('datetime')) ?? '';
-  // The build may have run just before midnight UTC.
-  const built = [0, 1].map((ago) =>
-    new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10),
-  );
-  expect(built).toContain(day);
   await expect(time).toHaveText(
     new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', {
       day: 'numeric',
@@ -104,6 +99,6 @@ test('the home page dates its status and leaves nothing unfilled', async ({ page
   await expect(main).not.toContainText(/lorem|\btodo\b|\btbd\b|coming soon|\{\{|\[[^\]]*\]/i);
   const html = await (await request.get('/')).text();
   expect(html.match(/<!--[\s\S]*?-->/g)).toEqual([
-    "<!-- The date is the build's, so reread this page when any of these stops being true: no openings yet, nothing for sale yet, no money taken in or spent, none tried with paid work. -->",
+    '<!-- Change the date only when the paragraphs below have been reread, with: no openings yet, nothing for sale yet, no money taken in or spent, none tried with paid work. -->',
   ]);
 });

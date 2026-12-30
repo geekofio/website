@@ -1,7 +1,7 @@
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { renderCharter } from './src/charter.ts';
-import { dated, footer, header, type Page } from './src/layout.ts';
+import { footer, header, type Page } from './src/layout.ts';
 import { renderReference } from './src/reference.ts';
 import { charterText, sources, versions } from './src/sources.ts';
 
@@ -28,7 +28,6 @@ function pages(): Plugin {
         return html
           .replace('<!--header-->', header(page(ctx.path)))
           .replace('<!--footer-->', footer())
-          .replace('<!--today-->', () => dated(new Date()))
           .replace('<!--charter-->', () => renderCharter(charterText()))
           .replace('<!--reference-->', () => renderReference(sources()));
       },
