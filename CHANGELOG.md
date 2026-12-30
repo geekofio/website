@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.4.0](https://github.com/geekofio/website/compare/v0.3.0...v0.4.0) (2026-12-30)
+
+
+### Features
+
+* give a contact address on every page ([#19](https://github.com/geekofio/website/issues/19)) ([123c17f](https://github.com/geekofio/website/commit/123c17f4c37dcf1a8cececb6a42fb22f428f2431))
+* rebuild the enforcement page around the safeguards ([#24](https://github.com/geekofio/website/issues/24)) ([e9a3587](https://github.com/geekofio/website/commit/e9a35878976f918aa7e26cd8c39af2a8389d0a56))
+* rebuild the reference page as enforcement, with cases in words ([#21](https://github.com/geekofio/website/issues/21)) ([edf8222](https://github.com/geekofio/website/commit/edf8222d0001926c555fa4bc2a254a50f0d997e6))
+* say on the home page where the project stands and what it offers ([#23](https://github.com/geekofio/website/issues/23)) ([f86aa10](https://github.com/geekofio/website/commit/f86aa1023c4695beee176b77e349685993b64da5))
+
+
+### Bug Fixes
+
+* leave comments in the charter's source off the page ([#16](https://github.com/geekofio/website/issues/16)) ([bdfeeb8](https://github.com/geekofio/website/commit/bdfeeb813c766571eb8e0eacc86bb81c6c1ab424))
+* set the footer on one line ([#20](https://github.com/geekofio/website/issues/20)) ([11d3bc3](https://github.com/geekofio/website/commit/11d3bc36ab391e84620f1afb9a5f08b08453ae7f))
+* show all markup in the charter's source as text ([#17](https://github.com/geekofio/website/issues/17)) ([5c4194a](https://github.com/geekofio/website/commit/5c4194a9de8aabf05bd35fdedab2c3c9f6999089))
+
 ## [0.3.0](https://github.com/geekofio/website/compare/v0.2.0...v0.3.0) (2026-12-29)
 
 
