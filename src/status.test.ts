@@ -30,6 +30,11 @@ describe('parseStatus', () => {
   it.each<[string, (s: Status) => unknown, RegExp]>([
     ['a missing part', (s) => delete (s as Partial<Status>).gaps, /lacks "gaps"/],
     ['a key the format lacks', (s) => ((s as unknown as Loose).extra = 1), /"extra"/],
+    [
+      'a safeguard without a summary',
+      (s) => delete (s.safeguards[0] as unknown as Loose).summary,
+      /lacks "summary"/,
+    ],
     ['a safeguard left out', (s) => s.safeguards.pop(), /in that order/],
     ['safeguards out of order', (s) => s.safeguards.reverse(), /in that order/],
     ['an unknown id', (s) => ((s.safeguards[0] as unknown as Loose).id = 'other'), /not one of/],
@@ -106,8 +111,14 @@ describe('testLine', () => {
     '#[test]\n#[should_panic(expected = "a [b]")]\nfn it_holds() {}',
     '#[test]\n// why\npub(crate) fn it_holds() {}',
     '    #[test]\n    fn it_holds<T>() {}',
+    '#[cfg(test)]\nmod tests {\n    #[test]\n    fn it_holds() {}\n}',
+    '#![cfg_attr(not(test), deny(x))]\n#[test]\nfn it_holds() {}',
+    '#[cfg(unix)]\nmod other {}\n#[test]\nfn it_holds() {}',
+    '#[ignore]\n#[test]\nfn other() {}\n#[test]\nfn it_holds() {}',
+    "const S: &str = \"/* {\";\nconst C: char = '{';\n#[test]\nfn it_holds<'a>() {}",
+    'mod a {\n    #[cfg(unix)]\n    fn x() {}\n}\n#[test]\nfn it_holds() {}',
   ])('finds the test in %j', (source) => {
-    const line = source.split('\n').findIndex((l) => l.includes('fn it_holds')) + 1;
+    const line = source.split('\n').findLastIndex((l) => l.includes('fn it_holds')) + 1;
     expect(testLine('a.rs::it_holds', read(source))).toBe(line);
   });
 
@@ -118,6 +129,16 @@ describe('testLine', () => {
     '// #[test]\nfn it_holds() {}',
     '#[test]\n// fn it_holds() {}\nfn other() {}',
     '#[cfg(test)]\nfn it_holds() {}',
+    '/* #[test]\nfn it_holds() {} */',
+    '/* a /* nested */\n#[test]\nfn it_holds() {} */',
+    'const S: &str = r#"\n#[test]\nfn it_holds() {}\n"#;',
+    '#[test]\n#[ignore]\nfn it_holds() {}',
+    '#[ignore = "slow"]\n#[test]\nfn it_holds() {}',
+    '#[test]\n#[cfg_attr(miri, ignore)]\nfn it_holds() {}',
+    '#[cfg(feature = "x")]\n#[test]\nfn it_holds() {}',
+    '#[test]\n#[cfg(all(test, unix))]\nfn it_holds() {}',
+    '#[cfg(unix)]\nmod tests {\n    mod inner {\n        #[test]\n        fn it_holds() {}\n    }\n}',
+    '#![cfg(feature = "x")]\n#[test]\nfn it_holds() {}',
   ])('refuses %j', (source) => {
     expect(() => testLine('a.rs::it_holds', read(source))).toThrow(/no test function it_holds/);
   });

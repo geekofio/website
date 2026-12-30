@@ -40,7 +40,7 @@ async fn an_approval_is_used_once() {}
 async fn an_approval_covers_only_what_was_shown(pool: PgPool) {}
 
 #[sqlx::test]
-#[ignore = "a second attribute between the test mark and the function"]
+#[should_panic(expected = "a second attribute between the test mark and the function")]
 pub async fn the_log_cannot_be_edited(pool: PgPool) {}
 
 #[test]

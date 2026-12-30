@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseCases, parsePolicies } from './policies';
 import { renderReference, type Sources } from './reference';
-import { isProgram, sources } from './sources';
+import { isGateway, isProgram, sources } from './sources';
 
 const charter = `# sample charter
 
@@ -99,11 +99,13 @@ const sample: Sources = {
       name: 'gateway',
       lib: '//! Decides. More.\n',
       program: false,
+      serves: false,
     },
     {
       name: 'store',
       lib: '//! Keeps state.\n',
       program: false,
+      serves: false,
     },
   ],
 };
@@ -313,6 +315,7 @@ describe('renderReference', () => {
           name: 'service',
           lib: '//! Serves. Every call an agent makes is checked, and then kept or dropped.\n',
           program: false,
+          serves: false,
         },
       ],
     });
@@ -399,9 +402,34 @@ describe('renderReference', () => {
     );
     const [first, ...rest] = sample.crates;
     if (!first) throw new Error('no crates');
-    const running = renderReference({ ...sample, crates: [{ ...first, program: true }, ...rest] });
+    const tool = renderReference({ ...sample, crates: [{ ...first, program: true }, ...rest] });
+    expect(tool).toContain(
+      'is 2 libraries. The gateway that agents would act through is not running yet.</p>',
+    );
+    const served = { ...first, program: true, serves: true };
+    const running = renderReference({ ...sample, crates: [served, ...rest] });
     expect(running).toContain('<p>Version 4.5.6 of the platform is 2 libraries.</p>');
-    expect(running).not.toContain('None of them is a program');
+  });
+
+  it("names the operator's tool as a program while the gateway is not one", () => {
+    const [first] = sample.crates;
+    if (!first) throw new Error('no crates');
+    const steward = { ...first, name: 'steward', program: true };
+    expect(renderReference({ ...sample, crates: [steward] })).toContain(
+      "The operator's tool is a program, and the gateway that agents would act through is not running yet.",
+    );
+  });
+
+  it('takes a program built on the gateway pipeline for the gateway', () => {
+    expect(isGateway('service', '[package]\n')).toBe(true);
+    const on = (table: string): string => `${table}\ngeekofio-service = { path = "../service" }\n`;
+    expect(isGateway('server', on('[dependencies]'))).toBe(true);
+    expect(isGateway('server', '[dependencies.geekofio-service]\npath = "../service"\n')).toBe(
+      true,
+    );
+    expect(isGateway('steward', `[dependencies]\nclap = "4"\n\n${on('[dev-dependencies]')}`)).toBe(
+      false,
+    );
   });
 
   it('orders sections by number, not as decimals', () => {

@@ -13,7 +13,7 @@ import {
   unchecked,
   type Sources,
 } from './parts.ts';
-import { callPath, callSvg } from './platform.ts';
+import { callPath, callSvg, running } from './platform.ts';
 import {
   parseCases,
   parseGroups,
@@ -33,32 +33,14 @@ import {
   type Status,
 } from './status.ts';
 
-// `lead` is the words that open the safeguard's bullet in charter section 2.11.
-const SAFEGUARDS: Record<SafeguardId, { lead: string; line: string }> = {
-  'lease-and-stop': {
-    lead: 'A lease and a stop',
-    line: 'Agents work only while a person keeps renewing a lease, a permission that runs out. A person can also stop them at once.',
-  },
-  'forbidden-actions': {
-    lead: 'Forbidden actions',
-    line: 'Some things agents may never do. The attempt is refused and flagged.',
-  },
-  'human-decisions': {
-    lead: 'Human decisions',
-    line: 'Some things wait until a person has seen them and said yes.',
-  },
-  record: {
-    lead: 'A record',
-    line: 'Every action goes into a log that can be added to and not changed.',
-  },
-  limits: {
-    lead: 'Limits',
-    line: 'Agents spend within budgets, and cannot hand on more than they have.',
-  },
-  'one-step': {
-    lead: 'One step',
-    line: 'The gateway does the permitted thing itself, so asking and doing cannot differ.',
-  },
+// The words that open each safeguard's bullet in charter section 2.11.
+const LEADS: Record<SafeguardId, string> = {
+  'lease-and-stop': 'A lease and a stop',
+  'forbidden-actions': 'Forbidden actions',
+  'human-decisions': 'Human decisions',
+  record: 'A record',
+  limits: 'Limits',
+  'one-step': 'One step',
 };
 
 // Which safeguard a policy or case falls under, by its action or that action's group.
@@ -119,12 +101,12 @@ export function safeguardBullets(charter: string): Bullet[] | undefined {
     const [, lead = '', rest = ''] = /^([^.]+)\.\s+([\s\S]+)$/.exec(text) ?? [];
     return { lead, rest };
   });
-  const leads = SAFEGUARD_IDS.map((id) => SAFEGUARDS[id].lead);
+  const leads = SAFEGUARD_IDS.map((id) => LEADS[id]);
   return bullets.some((b) => leads.includes(b.lead)) ? bullets : undefined;
 }
 
 function sentences(charter: string, bullets: Bullet[]): Record<SafeguardId, string> {
-  const expected = SAFEGUARD_IDS.map((id) => SAFEGUARDS[id].lead);
+  const expected = SAFEGUARD_IDS.map((id) => LEADS[id]);
   if (bullets.map((b) => b.lead).join('; ') !== expected.join('; '))
     throw new Error(
       `charter section 2.11 lists ${bullets.map((b) => b.lead || '?').join('; ')}, and the safeguards are ${expected.join('; ')}`,
@@ -181,13 +163,16 @@ function section(
   const { id } = safeguard;
   const shown = safeguard.cases.length
     ? folded(
-        safeguard.cases.map((c) => `<a href="${testHref(sources, c.test)}">${plain(c.says)}</a>`),
+        safeguard.cases.map(
+          (c, i) =>
+            `<span id="${id}-case-${i}">${plain(c.says)}</span> <a href="${testHref(sources, c.test)}" aria-describedby="${id}-case-${i}">the test</a>`,
+        ),
         'shown',
       )
     : '<p>No test shows this yet.</p>';
   return `<section class="clause safeguard" id="${id}">
       <div class="text">
-        <h2>${SAFEGUARDS[id].lead}</h2>
+        <h2>${LEADS[id]}</h2>
         <p>${badge(STATE[safeguard.status])}</p>
         <blockquote><p>${sentence}</p></blockquote>
         <p class="read"><a href="/charter#2.11">Read section 2.11 in the charter</a></p>
@@ -209,8 +194,8 @@ function section(
 function summary(safeguards: Safeguard[]): string {
   const rows = safeguards
     .map(
-      ({ id, status }) =>
-        `<li><a href="#${id}"><span class="name">${SAFEGUARDS[id].lead}</span> ${badge(STATE[status])} <span class="line">${SAFEGUARDS[id].line}</span></a></li>`,
+      ({ id, status, summary }) =>
+        `<li><a href="#${id}"><span class="name">${LEADS[id]}</span> ${badge(STATE[status])} <span class="line">${plain(summary)}</span></a></li>`,
     )
     .join('');
   return `<h2 id="safeguards">The six safeguards</h2>
@@ -222,9 +207,9 @@ function example(sources: Sources, { title, steps }: Status['example']): string 
   const items = steps
     .map((step, i) => {
       const proof = step.test
-        ? ` <a href="${testHref(sources, step.test)}" aria-label="See the test for step ${i + 1}">See the test</a>`
+        ? ` <a href="${testHref(sources, step.test)}" aria-label="the test for step ${i + 1}">the test</a>`
         : '';
-      return `<li>${plain(step.says)}<span class="links"><a href="#${step.safeguard}">${SAFEGUARDS[step.safeguard].lead}</a>${proof}</span></li>`;
+      return `<li>${plain(step.says)}<span class="links"><a href="#${step.safeguard}">${LEADS[step.safeguard]}</a>${proof}</span></li>`;
     })
     .join('');
   const diagram = path
@@ -293,9 +278,7 @@ export function renderSafeguards(sources: Sources, status: Status, bullets: Bull
   if (status.safeguards.some((s) => s.status !== 'not-yet')) covered.add('2.11');
   const rest = numberedSections(sources.shownCharter).filter((n) => !covered.has(n)).length;
 
-  const idle = sources.crates.some((c) => c.program)
-    ? ''
-    : ' No part of the platform runs as a program yet.';
+  const idle = running(sources.crates, 'No part of the platform runs as a program yet.');
   const shown = `<a href="${CHARTER}/tree/v${sources.shownCharterVersion}">charter ${sources.shownCharterVersion}</a>`;
   const platform = `<a href="${PLATFORM}/tree/v${sources.platformVersion}">platform ${sources.platformVersion}</a>`;
   const enforced =
@@ -306,7 +289,7 @@ export function renderSafeguards(sources: Sources, status: Status, bullets: Bull
   return `<div class="intro">
       <h1>How the rules are enforced</h1>
       <p>Agents, the software that finds and shares out work, act only through a gateway, a program that checks each request. Here are the charter's six safeguards and whether software holds each one today.</p>
-      <p class="soft">Built from ${shown} and ${platform}.${idle}</p>
+      <p class="soft">Built from ${shown} and ${platform}.${idle && ` ${idle}`}</p>
     </div>
     ${summary(status.safeguards)}
     ${example(sources, status.example)}

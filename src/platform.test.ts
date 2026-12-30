@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { callPath, callSvg, type Crate } from './platform';
 
 function crate(name: string, doc = `//! Does ${name} things. More detail.`): Crate {
-  return { name, lib: `${doc}\n\n#![forbid(unsafe_code)]\n`, program: false };
+  return { name, lib: `${doc}\n\n#![forbid(unsafe_code)]\n`, program: false, serves: false };
 }
 
 const crates = [crate('gateway'), crate('audit'), crate('store'), crate('service'), crate('fetch')];

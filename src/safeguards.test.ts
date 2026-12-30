@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseGroups, parsePolicies } from './policies';
 import { renderReference, type Sources } from './reference';
@@ -52,8 +53,22 @@ describe('the page by safeguard', () => {
 
   it('links each case to its test at the released tag, at its line', () => {
     expect(part('lease-and-stop')).toContain(
-      '<a href="https://github.com/geekofio/platform/blob/v0.3.0/crates/service/tests/safeguards.rs#L4">The lease has run out',
+      '<span id="lease-and-stop-case-0">The lease has run out and an agent asks to do something new. Refused.</span> <a href="https://github.com/geekofio/platform/blob/v0.3.0/crates/service/tests/safeguards.rs#L4" aria-describedby="lease-and-stop-case-0">the test</a>',
     );
+  });
+
+  it('takes the line under each name from the status file', () => {
+    expect(page).toContain(
+      '<span class="line">Some things wait until a person has seen exactly what will happen and said yes.</span>',
+    );
+  });
+
+  it('renders a status in which nothing is fully enforced', () => {
+    const status = readFileSync('tests/fixtures/status-none-enforced.json', 'utf8');
+    const out = renderReference({ ...fixture, status });
+    expect(out).not.toContain('Enforced and tested');
+    for (const [id, cases] of IDS.map((id, i) => [id, [5, 6, 5, 5, 5, 0][i]] as const))
+      expect(part(id, out).match(/>the test<\/a>/g)?.length ?? 0, id).toBe(cases);
   });
 
   it('shows what is missing for every safeguard, outside any fold', () => {
@@ -93,7 +108,7 @@ describe('the page by safeguard', () => {
       'human-decisions',
       'record',
     ]);
-    expect(steps.match(/>See the test<\/a>/g)).toHaveLength(3);
+    expect(steps.match(/>the test<\/a>/g)).toHaveLength(3);
     expect(steps).toContain('<svg class="diagram"');
   });
 

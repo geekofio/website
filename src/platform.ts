@@ -4,6 +4,18 @@ export interface Crate {
   name: string;
   lib: string;
   program: boolean;
+  // Whether it is a program built on the gateway that agents act through.
+  serves: boolean;
+}
+
+// What to say about what runs. A tree shows which programs exist, not where they are running.
+export function running(crates: Crate[], none: string): string {
+  if (crates.some((c) => c.serves)) return '';
+  if (!crates.some((c) => c.program)) return none;
+  const gateway = 'the gateway that agents would act through is not running yet.';
+  return crates.some((c) => c.name === 'steward' && c.program)
+    ? `The operator's tool is a program, and ${gateway}`
+    : `T${gateway.slice(1)}`;
 }
 
 function crateDoc(lib: string): string {

@@ -604,12 +604,16 @@ blockquote p {
 }
 
 .shown li {
-  margin: 0;
+  margin: 0 0 0.75rem;
 }
 
+/* A 44px target that leaves the line it sits on no taller. */
 .shown a {
-  display: block;
-  padding: 0.5rem 0;
+  display: inline-block;
+  margin: -0.6rem 0;
+  padding: 0.6rem 0;
+  font-size: 1.05rem;
+  white-space: nowrap;
 }
 
 .case {

@@ -2,6 +2,7 @@
   "safeguards": [
     {
       "id": "lease-and-stop",
+      "summary": "Agents work only while a person keeps renewing their permission to work, and a person can stop them at once.",
       "status": "partly",
       "does": [
         "A lease is a permission to work that a person has to keep renewing. When it runs out, the gateway refuses new work.",
@@ -24,6 +25,7 @@
     },
     {
       "id": "forbidden-actions",
+      "summary": "Some things agents may never do, and each attempt is refused and marked for a person to see.",
       "status": "enforced",
       "does": ["The gateway refuses every forbidden action and records that it was tried."],
       "cases": [
@@ -68,6 +70,7 @@
     },
     {
       "id": "human-decisions",
+      "summary": "Some things wait until a person has seen exactly what will happen and said yes.",
       "status": "partly",
       "does": [
         "A request that needs a person waits.",
@@ -90,6 +93,7 @@
     },
     {
       "id": "record",
+      "summary": "Everything agents do is written down where it cannot be quietly changed.",
       "status": "partly",
       "does": ["Every decision is written to a log. An entry cannot be changed or removed."],
       "cases": [
@@ -102,6 +106,7 @@
     },
     {
       "id": "limits",
+      "summary": "Agents spend within a budget and cannot hand on more than they have been given.",
       "status": "partly",
       "does": ["An agent's budget comes out of its parent's budget."],
       "cases": [
@@ -114,6 +119,7 @@
     },
     {
       "id": "one-step",
+      "summary": "The gateway does what it allows itself, so an agent cannot ask for one thing and do another.",
       "status": "not-yet",
       "does": ["The gateway decides, and nothing is carried out yet."],
       "cases": [],

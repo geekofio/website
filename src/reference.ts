@@ -11,7 +11,7 @@ import {
   unchecked,
   type Sources,
 } from './parts.ts';
-import { callPath, callSvg, type Crate } from './platform.ts';
+import { callPath, callSvg, running, type Crate } from './platform.ts';
 import {
   parseCases,
   parseGroups,
@@ -49,8 +49,8 @@ function clause(sources: Sources, number: string, cases: Case[], policies: Polic
 function libraries(crates: Crate[], version: string): string {
   if (crates.length === 0) throw new Error('the platform has no libraries');
   const held = count(crates.length, 'library', 'libraries');
-  const idle = crates.some((c) => c.program) ? '' : ' None of them is a program that runs yet.';
-  return `<p>Version ${version} of the platform is ${held}.${idle}</p>`;
+  const idle = running(crates, 'None of them is a program that runs yet.');
+  return `<p>Version ${version} of the platform is ${held}.${idle && ` ${idle}`}</p>`;
 }
 
 function decision(crates: Crate[], version: string): string {

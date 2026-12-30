@@ -14,6 +14,8 @@ export type State = (typeof STATES)[number];
 const CHECKS = ['software', 'human', 'neither'] as const;
 export type Check = (typeof CHECKS)[number];
 
+import { testAt } from './rust.ts';
+
 export interface Evidence {
   says: string;
   test: string;
@@ -21,6 +23,7 @@ export interface Evidence {
 
 export interface Safeguard {
   id: SafeguardId;
+  summary: string;
   status: State;
   does: string[];
   cases: Evidence[];
@@ -85,9 +88,10 @@ function test(value: unknown, where: string): string {
 }
 
 function safeguard(value: unknown, where: string): Safeguard {
-  const row = object(value, ['id', 'status', 'does', 'cases', 'missing'], where);
+  const row = object(value, ['id', 'summary', 'status', 'does', 'cases', 'missing'], where);
   const found: Safeguard = {
     id: one(row.id, SAFEGUARD_IDS, `${where}.id`),
+    summary: text(row.summary, `${where}.summary`),
     status: one(row.status, STATES, `${where}.status`),
     does: list(row.does, `${where}.does`, text),
     cases: list(row.cases, `${where}.cases`, (v, at) => {
@@ -139,26 +143,12 @@ export function parseStatus(json: string): Status {
   };
 }
 
-const ARGUMENTS = String.raw`(?:\((?:[^()"]|"(?:[^"\\]|\\.)*"|\([^()]*\))*\))?`;
-const ATTRIBUTE = String.raw`#\[(?:[^\[\]"]|"(?:[^"\\]|\\.)*"|\[[^\[\]]*\])*\]`;
-
-function testAt(source: string, name: string): number | undefined {
-  const found = new RegExp(
-    String.raw`^[ \t]*#\[(?:test|tokio::test|sqlx::test)${ARGUMENTS}\]` +
-      String.raw`(?:\s|//[^\n]*\n|${ATTRIBUTE})*?` +
-      String.raw`(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+${name}\s*[(<]`,
-    'm',
-  ).exec(source);
-  if (!found) return undefined;
-  return source.slice(0, found.index + found[0].length).split('\n').length;
-}
-
 // The line of the function a case or step names, which must be a test in the platform.
 export function testLine(ref: string, read: (path: string) => string | undefined): number {
   const [path = '', name = ''] = ref.split('::');
   const source = read(path);
   if (source === undefined) throw new Error(`the platform has no file ${path}, named by ${ref}`);
   const line = testAt(source, name);
-  if (line === undefined) throw new Error(`${path} has no test function ${name}`);
+  if (line === undefined) throw new Error(`${path} has no test function ${name} that runs`);
   return line;
 }
