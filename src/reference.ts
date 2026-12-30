@@ -2,11 +2,12 @@ import { withoutComments } from './markdown.ts';
 import {
   CHARTER,
   PLATFORM,
+  builtFrom,
   charterHref,
   count,
   outcomeGroups,
   policyRows,
-  sectionSource,
+  revised,
   sectionText,
   unwritten,
   type Sources,
@@ -29,9 +30,7 @@ export type { Sources };
 const UNPUBLISHED =
   'This version of the platform does not yet publish what it enforces, so this page shows only the policies written from the charter.';
 const UNLISTED =
-  'The released charter does not list the safeguards as this page is organized, so this page shows only the policies written from the charter.';
-const UNMEASURED =
-  'This version of the platform is built against a charter with no list of safeguards, so this page shows only the policies written from it.';
+  'The charter this version of the platform follows does not list the safeguards as this page is organized, so this page shows only the policies written from it.';
 
 function clause(
   sources: Sources,
@@ -108,11 +107,14 @@ function renderPolicies(sources: Sources, notice: string): string {
     numbers.length === 1
       ? '1 section of the charter is written as policies, so that software can check each thing an agent asks to do. It is shown here with the cases that test it.'
       : `${numbers.length} sections of the charter are written as policies, so that software can check each thing an agent asks to do. Each is shown here with the cases that test it.`;
+  const later = revised(sources);
+  const since =
+    later && `\n      <p class="soft">Built from ${builtFrom(sources)}.</p>\n      ${later}`;
   return `<div class="intro">
       <h1>How the rules are enforced</h1>
       <p class="notice">${notice}</p>
       <p>${written} The policies come in two sets: what may happen at all, and what may happen without a person.</p>
-      ${libraries(sources.crates, sources.platformVersion)}
+      ${libraries(sources.crates, sources.platformVersion)}${since}
     </div>
     ${clauses.join('\n')}
     ${decision(sources.crates, sources.platformVersion)}
@@ -120,7 +122,7 @@ function renderPolicies(sources: Sources, notice: string): string {
     <p class="soft stamp">This page is built from <a href="${CHARTER}/tree/v${sources.charterVersion}">charter ${sources.charterVersion}</a> and <a href="${PLATFORM}/tree/v${sources.platformVersion}">platform ${sources.platformVersion}</a>. The policies are licensed under the <a href="${CHARTER}/blob/v${sources.charterVersion}/policies/LICENSE">GNU Affero General Public License v3.0</a>.</p>`;
 }
 
-// A status file is checked whole even while the charter shown cannot yet organize the page.
+// A status file is checked whole even while its charter cannot organize the page.
 function published(sources: Sources): Status | undefined {
   if (sources.status === undefined) return undefined;
   const status = parseStatus(sources.status);
@@ -137,9 +139,7 @@ export function renderReference(given: Sources): string {
   };
   const status = published(sources);
   if (!status) return renderPolicies(sources, UNPUBLISHED);
-  const quoted = safeguardSentences(sources.shownCharter, sources.charter);
+  const quoted = safeguardSentences(sources.charter);
   if (!quoted) return renderPolicies(sources, UNLISTED);
-  if (sectionSource(sources.charter, '2.11') === undefined)
-    return renderPolicies(sources, UNMEASURED);
   return renderSafeguards(sources, status, quoted);
 }

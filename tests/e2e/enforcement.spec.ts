@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { renderReference, type Sources } from '../../src/reference.ts';
 import { sources } from '../../src/sources.ts';
-import { rebuilt, shot, fitsWidth } from './helpers.ts';
+import { CHARTER_ON_GITHUB, rebuilt, shot, fitsWidth } from './helpers.ts';
 
 const fixture = sources('tests/fixtures/sources');
 const IDS = [
@@ -131,6 +131,32 @@ permit (principal, action == Geekofio::Action::"messageBusiness", resource);
   await other.screenshot({ path: `test-results/screens/${info.project.name}-other-${width}.png` });
 });
 
+const STATES: [string, Sources][] = [
+  ['older', { ...fixture, shownCharterVersion: '99.0.0' }],
+  [
+    'level',
+    { ...fixture, shownCharter: fixture.charter, shownCharterVersion: fixture.charterVersion },
+  ],
+];
+
+for (const [name, given] of STATES)
+  test(`one charter is named while the platform's is ${name}`, async ({ page }) => {
+    await open(page, given);
+    const main = page.locator('main');
+    await expect(main.locator('.intro')).toContainText(
+      `Built from platform ${given.platformVersion}, which follows charter ${given.charterVersion}.`,
+    );
+    const said = (await main.textContent()) ?? '';
+    expect(new Set(said.match(/charter \d+\.\d+\.\d+/g))).toEqual(
+      new Set([`charter ${given.charterVersion}`]),
+    );
+    expect(said).not.toContain('99.0.0');
+    await expect(main.locator('.revised')).toHaveCount(name === 'older' ? 1 : 0);
+    if (name === 'level') return;
+    await main.locator('.revised a').click();
+    await expect(page).toHaveURL(/\/charter$/);
+  });
+
 test('each row of the summary reaches its section', async ({ page }) => {
   await open(page, fixture);
   for (const id of IDS) {
@@ -153,11 +179,21 @@ test('the folded policies open from the keyboard', async ({ page }) => {
   await expect(rules.locator('details.policies > summary')).toBeFocused();
 });
 
+test('a section number opens GitHub where the newest charter words it differently', async ({
+  page,
+}) => {
+  const shownCharter = fixture.shownCharter.replace('may create, fund', 'may make, fund');
+  expect(shownCharter).not.toBe(fixture.shownCharter);
+  await open(page, { ...fixture, status: undefined, shownCharter });
+  const number = page.locator('section.clause[id^="section-"] a.num').first();
+  await expect(number).toHaveAttribute('href', CHARTER_ON_GITHUB);
+});
+
 const FALLBACKS: [string, Sources, string][] = [
   ['no-status', { ...fixture, status: undefined }, 'does not yet publish what it enforces'],
   [
     'old-charter',
-    { ...fixture, shownCharter: fixture.shownCharter.replace(/^- One step\..*\n/m, '') },
+    { ...fixture, charter: fixture.charter.replace(/^- One step\..*\n/m, '') },
     'does not list the safeguards',
   ],
 ];
@@ -168,6 +204,7 @@ for (const [name, given, said] of FALLBACKS)
     await open(page, given);
     await expect(page.locator('.notice')).toContainText(said);
     await expect(page.locator('.notice')).toBeInViewport();
+    await expect(page.locator('.intro .revised a')).toHaveAttribute('href', '/charter');
     await expect(page.locator('section.clause[id^="section-"]')).toHaveCount(3);
     await fitsWidth(page);
     await shot(page, `fallback-${name}-375`);

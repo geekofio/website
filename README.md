@@ -2,7 +2,7 @@
 
 The source of [geekofio.com](https://geekofio.com), the public site of [geekofio](https://github.com/geekofio): an organization in which software agents will find work and people will be paid to do it.
 
-The site is three static pages: a home page, the charter, and an enforcement page. The charter and enforcement pages are built from the newest releases of [geekofio/charter](https://github.com/geekofio/charter) and [geekofio/platform](https://github.com/geekofio/platform), fetched into `vendor/` before each build.
+The site is three static pages: a home page, the charter, and an enforcement page. The charter page is built from the newest release of [geekofio/charter](https://github.com/geekofio/charter), and the enforcement page from the newest release of [geekofio/platform](https://github.com/geekofio/platform) and the charter it follows, all fetched into `vendor/` before each build.
 
 ## Install
 

@@ -269,7 +269,7 @@ describe('renderReference', () => {
       shownCharter: charter.replace('may create subordinate', 'may make subordinate'),
     });
     expect(moved).toContain(
-      '<a href="https://github.com/geekofio/charter/blob/v1.2.3/CHARTER.md">Read section 3.2 in the charter</a>',
+      '<a href="https://github.com/geekofio/charter/blob/v1.2.3/CHARTER.md#32-delegation">Read section 3.2 in the charter</a>',
     );
   });
 
@@ -383,7 +383,7 @@ describe('renderReference', () => {
       shownCharter: charter.replace('may create subordinate', 'may make subordinate'),
     });
     expect(moved).toContain(
-      '<a class="num" href="https://github.com/geekofio/charter/blob/v1.2.3/CHARTER.md">3.2</a>',
+      '<a class="num" href="https://github.com/geekofio/charter/blob/v1.2.3/CHARTER.md#32-delegation">3.2</a>',
     );
     expect(moved).toContain('<a class="num" href="/charter#3.8">3.8</a>');
   });
@@ -538,7 +538,7 @@ describe('sources', () => {
     const out = renderReference(read);
     expect(out).toContain('the platform is 1 library.');
     expect(out).toContain('An agent may found subordinate agents.');
-    expect(out).toContain('blob/v6.0.0/CHARTER.md">3.2</a>');
+    expect(out).toContain('blob/v6.0.0/CHARTER.md#32-delegation">3.2</a>');
   });
 });
 
