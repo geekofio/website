@@ -57,6 +57,27 @@ describe('the page by safeguard', () => {
     );
   });
 
+  const tallies = (html: string): string[] =>
+    [...html.matchAll(/<span class="tally">([^<]*)<\/span>/g)].map(([, t = '']) => t);
+
+  it('counts the tests and what is missing under each status', () => {
+    expect(tallies(page)).toEqual([
+      '2 tests · 2 not yet',
+      '9 tests · nothing missing',
+      '2 tests · 2 not yet',
+      '1 test · 1 not yet',
+      '1 test · 1 not yet',
+      'no tests yet · 1 not yet',
+    ]);
+  });
+
+  it('counts a test once however many cases name it', () => {
+    const twice = withStatus((json) =>
+      json.replace('::an_agent_cannot_extend_the_lease', '::a_lapsed_lease_stops_new_work'),
+    );
+    expect(tallies(renderReference(twice))[0]).toBe('1 test · 2 not yet');
+  });
+
   it('takes the line under each name from the status file', () => {
     expect(page).toContain(
       '<span class="line">Some things wait until a person has seen exactly what will happen and said yes.</span>',

@@ -191,11 +191,17 @@ function section(
     </section>`;
 }
 
+function tally({ cases, missing }: Safeguard): string {
+  const tests = new Set(cases.map((c) => c.test)).size;
+  const shown = tests ? count(tests, 'test', 'tests') : 'no tests yet';
+  return `${shown} · ${missing.length ? `${missing.length} not yet` : 'nothing missing'}`;
+}
+
 function summary(safeguards: Safeguard[]): string {
   const rows = safeguards
     .map(
-      ({ id, status, summary }) =>
-        `<li><a href="#${id}"><span class="name">${LEADS[id]}</span> ${badge(STATE[status])} <span class="line">${plain(summary)}</span></a></li>`,
+      (s) =>
+        `<li><a href="#${s.id}"><span class="name">${LEADS[s.id]}</span> ${badge(STATE[s.status])} <span class="tally">${tally(s)}</span> <span class="line">${plain(s.summary)}</span></a></li>`,
     )
     .join('');
   return `<h2 id="safeguards">The six safeguards</h2>
