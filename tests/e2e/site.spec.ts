@@ -181,7 +181,7 @@ test('the enforcement page shows each section beside its cases and policies', as
   const unchecked = page.locator('.unchecked');
   if (await unchecked.count())
     await expect(unchecked).toContainText(
-      /^\d+ numbered sections? of the charter (has|have) no policy/,
+      /^\d+ numbered sections? of charter [\d.]+ (has|have) no policy/,
     );
   await expect(page.locator('details[open]')).toHaveCount(0);
   for (const summary of await page.locator('summary:visible').all()) {
