@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { fitsWidth, rebuilt, shot } from './helpers.ts';
+import { CHARTER_ON_GITHUB, fitsWidth, rebuilt, shot } from './helpers.ts';
 
 const SAFEGUARDS_SHOWN = 'the fetched releases are laid out by safeguard';
 
@@ -232,7 +232,7 @@ test('an enforcement section number leads to that section of the charter it quot
   expect(sections(enforced)).toContain(id);
   const href = await number.getAttribute('href');
   if (href !== `/charter#${id}`) {
-    expect(href).toMatch(/^https:\/\/github\.com\/geekofio\/charter\/blob\/v[\d.]+\/CHARTER\.md$/);
+    expect(href).toMatch(CHARTER_ON_GITHUB);
     return;
   }
   await number.click();

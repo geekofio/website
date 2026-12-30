@@ -17,6 +17,9 @@ export async function fitsWidth(page: Page): Promise<void> {
   expect(overflow).toBeLessThanOrEqual(0);
 }
 
+export const CHARTER_ON_GITHUB =
+  /^https:\/\/github\.com\/geekofio\/charter\/blob\/v[\d.]+\/CHARTER\.md#[\p{L}\p{N}_-]+$/u;
+
 // Whether the fetched releases lay the enforcement page out by safeguard.
 export function rebuilt(): boolean {
   return renderReference(sources()).includes('class="safeguards"');
