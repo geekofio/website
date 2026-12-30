@@ -73,9 +73,12 @@ export function sectionSource(charter: string, number: string): string | undefin
 // The site's own charter page may show a newer charter than the platform is built against.
 export function charterHref(sources: Sources, number: string): string {
   const here = sectionSource(sources.charter, number);
-  return here !== undefined && here === sectionSource(sources.shownCharter, number)
-    ? `/charter#${number}`
-    : `${CHARTER}/blob/v${sources.charterVersion}/CHARTER.md`;
+  if (here !== undefined && here === sectionSource(sources.shownCharter, number))
+    return `/charter#${number}`;
+  // GitHub names a heading's anchor by its words, lowercased, without punctuation.
+  const heading = here?.split('\n')[0]?.replace(/^### /, '').toLowerCase();
+  const anchor = heading?.replace(/[^\p{L}\p{N} _-]/gu, '').replaceAll(' ', '-');
+  return `${CHARTER}/blob/v${sources.charterVersion}/CHARTER.md${anchor ? `#${anchor}` : ''}`;
 }
 
 export function sectionText(charter: string, number: string): { title: string; html: string } {
