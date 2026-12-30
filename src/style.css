@@ -623,6 +623,10 @@ figure {
   margin: 0;
 }
 
+.home .status p + p {
+  margin-top: 1.25rem;
+}
+
 .home .points {
   padding: 0;
   list-style: none;
