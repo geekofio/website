@@ -22,6 +22,7 @@ const sections = [
   '/charter#4.3',
   'https://github.com/geekofio/charter',
   'https://github.com/geekofio/platform',
+  'https://github.com/geekofio/conformance',
   'https://github.com/geekofio/website',
   '/charter#2.14',
   '/charter#3.9',
