@@ -157,8 +157,8 @@ const FALLBACKS: [string, Sources, string][] = [
   ['no-status', { ...fixture, status: undefined }, 'does not yet publish what it enforces'],
   [
     'old-charter',
-    { ...fixture, shownCharter: fixture.charter },
-    'does not yet list the safeguards',
+    { ...fixture, shownCharter: fixture.shownCharter.replace(/^- One step\..*\n/m, '') },
+    'does not list the safeguards',
   ],
 ];
 
@@ -177,7 +177,10 @@ test('the fetched releases lay out by safeguard once both publish one', async ({
   test.skip(!rebuilt(), 'the releases shown do not yet publish safeguards');
   await page.goto('/enforcement');
   await expect(page.locator('.safeguards a')).toHaveCount(IDS.length);
-  await expect(page.locator('.floors li')).toHaveCount(10);
+  // A charter release may list another number of floors, or none this page can match.
+  const floors = renderReference(sources()).match(/<li id="floor-/g)?.length ?? 0;
+  await expect(page.locator('.floors li')).toHaveCount(floors);
+  if (floors === 0) await expect(page.locator('#floors .notice')).toBeVisible();
   const cases = JSON.parse(
     readFileSync('vendor/platform/charter/policies/tests/cases.json', 'utf8'),
   ) as unknown[];

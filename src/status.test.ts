@@ -52,7 +52,12 @@ describe('parseStatus', () => {
     [
       'not-yet with a case',
       (s) => s.safeguards[5]?.cases.push({ says: 'x.', test: 'a.rs::b' }),
-      /can have no case/,
+      /and no case/,
+    ],
+    [
+      'not-yet with nothing missing',
+      (s) => s.safeguards[5]?.missing.splice(0),
+      /needs something missing/,
     ],
     ['a floor twice', (s) => Object.assign(s.floors[1] as object, { number: 1 }), /once each/],
     ['a floor left out', (s) => s.floors.pop(), /once each/],
@@ -117,6 +122,8 @@ describe('testLine', () => {
     '#[ignore]\n#[test]\nfn other() {}\n#[test]\nfn it_holds() {}',
     "const S: &str = \"/* {\";\nconst C: char = '{';\n#[test]\nfn it_holds<'a>() {}",
     'mod a {\n    #[cfg(unix)]\n    fn x() {}\n}\n#[test]\nfn it_holds() {}',
+    "const P: [char; 2] = ['\\'', '{'];\n#[test]\nfn it_holds() {}",
+    "const B: [u8; 2] = [b'\\'', b'\\\\'];\nconst U: char = '\\u{7B}';\n#[test]\nfn it_holds() {}",
   ])('finds the test in %j', (source) => {
     const line = source.split('\n').findLastIndex((l) => l.includes('fn it_holds')) + 1;
     expect(testLine('a.rs::it_holds', read(source))).toBe(line);
@@ -139,6 +146,7 @@ describe('testLine', () => {
     '#[test]\n#[cfg(all(test, unix))]\nfn it_holds() {}',
     '#[cfg(unix)]\nmod tests {\n    mod inner {\n        #[test]\n        fn it_holds() {}\n    }\n}',
     '#![cfg(feature = "x")]\n#[test]\nfn it_holds() {}',
+    "#[cfg(unix)]\nmod m {\n    const P: [char; 2] = ['\\'','}'];\n    #[test]\n    fn it_holds() {}\n}",
   ])('refuses %j', (source) => {
     expect(() => testLine('a.rs::it_holds', read(source))).toThrow(/no test function it_holds/);
   });

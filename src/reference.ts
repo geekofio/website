@@ -6,6 +6,7 @@ import {
   count,
   outcomeGroups,
   policyRows,
+  sectionSource,
   sectionText,
   unwritten,
   type Sources,
@@ -28,7 +29,9 @@ export type { Sources };
 const UNPUBLISHED =
   'This version of the platform does not yet publish what it enforces, so this page shows only the policies written from the charter.';
 const UNLISTED =
-  'The released charter does not yet list the safeguards this page is organized by, so this page shows only the policies written from it.';
+  'The released charter does not list the safeguards as this page is organized, so this page shows only the policies written from the charter.';
+const UNMEASURED =
+  'This version of the platform is built against a charter with no list of safeguards, so this page shows only the policies written from it.';
 
 function clause(
   sources: Sources,
@@ -53,8 +56,9 @@ function clause(
 }
 
 function libraries(crates: Crate[], version: string): string {
-  if (crates.length === 0) throw new Error('the platform has no libraries');
-  const held = count(crates.length, 'library', 'libraries');
+  const found = crates.filter((c) => c.lib !== undefined).length;
+  if (found === 0) throw new Error('the platform has no libraries');
+  const held = count(found, 'library', 'libraries');
   const idle = running(crates, 'None of them is a program that runs yet.');
   return `<p>Version ${version} of the platform is ${held}.${idle && ` ${idle}`}</p>`;
 }
@@ -112,7 +116,7 @@ function renderPolicies(sources: Sources, notice: string): string {
     </div>
     ${clauses.join('\n')}
     ${decision(sources.crates, sources.platformVersion)}
-    ${unwritten(sources.charter, policies)}
+    ${unwritten(sources, policies)}
     <p class="soft stamp">This page is built from <a href="${CHARTER}/tree/v${sources.charterVersion}">charter ${sources.charterVersion}</a> and <a href="${PLATFORM}/tree/v${sources.platformVersion}">platform ${sources.platformVersion}</a>. The policies are licensed under the <a href="${CHARTER}/blob/v${sources.charterVersion}/policies/LICENSE">GNU Affero General Public License v3.0</a>.</p>`;
 }
 
@@ -133,7 +137,9 @@ export function renderReference(given: Sources): string {
   };
   const status = published(sources);
   if (!status) return renderPolicies(sources, UNPUBLISHED);
-  const quoted = safeguardSentences(sources.shownCharter);
+  const quoted = safeguardSentences(sources.shownCharter, sources.charter);
   if (!quoted) return renderPolicies(sources, UNLISTED);
+  if (sectionSource(sources.charter, '2.11') === undefined)
+    return renderPolicies(sources, UNMEASURED);
   return renderSafeguards(sources, status, quoted);
 }

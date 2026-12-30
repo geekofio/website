@@ -35,7 +35,14 @@ describe('callPath', () => {
     ]);
   });
 
-  it('refuses a service library that no longer says how a call is handled', () => {
-    expect(() => callPath(crates)).toThrow(/no longer says/);
+  it('leaves the path out once the service library says it another way', () => {
+    expect(callPath(crates)).toBeUndefined();
+  });
+});
+
+describe('a crate with no library', () => {
+  it('draws no path for a service that is only a program', () => {
+    const bare = { ...crate('service'), lib: undefined, program: true };
+    expect(callPath([bare])).toBeUndefined();
   });
 });

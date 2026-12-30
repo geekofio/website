@@ -63,12 +63,12 @@ describe('the page by safeguard', () => {
 
   it('counts the tests and what is missing under each status', () => {
     expect(tallies(page)).toEqual([
-      '2 tests · 2 not yet',
+      '2 tests · 2 things missing',
       '9 tests · nothing missing',
-      '2 tests · 2 not yet',
-      '1 test · 1 not yet',
-      '1 test · 1 not yet',
-      'no tests yet · 1 not yet',
+      '2 tests · 2 things missing',
+      '1 test · 1 thing missing',
+      '1 test · 1 thing missing',
+      'no tests yet · 1 thing missing',
     ]);
   });
 
@@ -76,7 +76,7 @@ describe('the page by safeguard', () => {
     const twice = withStatus((json) =>
       json.replace('::an_agent_cannot_extend_the_lease', '::a_lapsed_lease_stops_new_work'),
     );
-    expect(tallies(renderReference(twice))[0]).toBe('1 test · 2 not yet');
+    expect(tallies(renderReference(twice))[0]).toBe('1 test · 2 things missing');
   });
 
   it('takes the line under each name from the status file', () => {
@@ -115,11 +115,17 @@ describe('the page by safeguard', () => {
     expect(part('lease-and-stop')).toContain('1 policy, 1 case');
     expect(part('forbidden-actions')).not.toContain('<li>Extend lease</li>');
     expect(ids('forbidden-actions')).toEqual(['forbid-forbidden-tier']);
-    expect(ids('human-decisions')).toEqual(['permit-approval', 'forbid-agent-amending-core']);
+    expect(ids('human-decisions')).toEqual([
+      'permit-approval',
+      'permit-subordinate-within-budget',
+      'forbid-agent-amending-core',
+      'permit-small-subordinate',
+    ]);
+    expect(part('human-decisions')).toContain('<li>Subordinate above approval budget</li>');
     expect(ids('record')).toEqual(['permit-free']);
     expect(ids('limits')).toEqual(['permit-subordinate-within-budget', 'permit-small-subordinate']);
     expect(ids('one-step')).toEqual([]);
-    expect(part('limits')).toContain('2 policies, 3 cases');
+    expect(part('limits')).toContain('2 policies, 2 cases');
     expect(part('record')).toContain('<li>Read public page</li>');
     expect(part('one-step')).toContain('No policy is filed under this safeguard.');
   });
@@ -152,7 +158,9 @@ describe('the page by safeguard', () => {
   });
 
   it('counts the numbered sections no policy is written from', () => {
-    expect(page).toContain('1 numbered section of the charter has no policy written from it.');
+    expect(page).toContain(
+      '3 numbered sections of charter 0.2.1 have no policy written from them.',
+    );
   });
 
   it('says the agents are meant to act through the gateway', () => {
@@ -207,7 +215,7 @@ describe('the fallbacks', () => {
     ],
   ])('shows the policies while the charter %s', (_, change) => {
     const out = renderReference(withCharter(change));
-    expect(out).toContain('does not yet list the safeguards');
+    expect(out).toContain('does not list the safeguards');
     expect(out).not.toContain(UNPUBLISHED);
     expect(out).toContain('id="section-3.3"');
   });
@@ -224,18 +232,46 @@ describe('floors the charter lists differently', () => {
   const numbered = (html: string): string[] =>
     [...html.matchAll(/<li id="floor-(\d+)">/g)].map(([, n = '']) => n);
 
-  it('shows the floors there are, by number', () => {
-    const nine = floors((t) => t.replace(/^10\. No retaliation.*\n/m, ''));
-    expect(numbered(nine)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9']);
-    expect(nine).toContain('<h2>The floors</h2>');
+  const badged = (html: string): string[] =>
+    [...html.matchAll(/<li id="floor-(\d+)"><span class="number">[^<]*<\/span> <span/g)].map(
+      ([, n = '']) => n,
+    );
+  const ALL = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'];
+
+  it('badges every floor while both charters word them alike', () => {
+    expect(badged(floors((t) => t))).toEqual(ALL);
+    expect(badged(floors((t) => t.replace('harm to people.', 'harm to\npeople.')))).toEqual(ALL);
   });
 
-  it('says so for a floor the platform says nothing about', () => {
-    const eleven = floors((t) => t.replace(/^(10\. No retaliation.*\n)/m, '$111. New floor.\n'));
-    expect(numbered(eleven)).toHaveLength(11);
-    expect(eleven).toContain(
-      '<span class="number">Floor 11</span><p>New floor.</p><p class="soft">The platform says nothing',
-    );
+  it.each([
+    ['drops the last floor', (t: string) => t.replace(/^10\. No retaliation.*\n/m, ''), 9],
+    ['removes a floor in the middle', (t: string) => t.replace(/^4\. No deception.*\n/m, ''), 9],
+    ['inserts a floor', (t: string) => t.replace(/^(4\. )/m, '4. New floor.\n$1'), 11],
+  ])('withholds every note when the charter %s', (_, change, listed) => {
+    const out = floors(change);
+    expect(numbered(out)).toHaveLength(listed);
+    expect(badged(out)).toEqual([]);
+    expect(out).not.toContain('The gateway refuses an agent');
+    expect(out).toContain('The list of floors has changed since');
+    expect(out).toContain('<h2>The floors</h2>');
+  });
+
+  it.each([
+    [
+      'rewrites a floor',
+      (t: string) => t.replace('No agent alters its own constraints', 'No agent widens its limits'),
+      ['6'],
+    ],
+    [
+      'swaps two floors',
+      (t: string) => t.replace(/^6\. (.*)\n7\. (.*)\n/m, '6. $2\n7. $1\n'),
+      ['6', '7'],
+    ],
+  ])('withholds the note of each floor whose words changed when it %s', (_, change, changed) => {
+    const out = floors(change);
+    expect(badged(out)).toEqual(ALL.filter((n) => !changed.includes(n)));
+    expect(out).not.toContain('The gateway refuses an agent');
+    expect(out.match(/This floor's text has changed since/g)).toHaveLength(changed.length);
   });
 
   it.each([
@@ -246,6 +282,50 @@ describe('floors the charter lists differently', () => {
     const out = floors(change);
     expect(numbered(out)).toEqual([]);
     expect(out).toContain('<p class="notice">');
+  });
+});
+
+describe('a safeguard the charter has reworded since the platform was measured', () => {
+  const out = renderReference(
+    withCharter((t) => t.replace('spending above a threshold', 'spending over a line')),
+  );
+  const UNMEASURED = 'The platform has not been measured against this wording yet.';
+
+  it('shows the new words and none of what was measured', () => {
+    const section = part('human-decisions', out);
+    expect(section).toContain('spending over a line');
+    expect(section).toContain(`<p class="notice">${UNMEASURED}</p>`);
+    for (const claim of ['class="status"', 'Shown by', 'Not yet', 'What the software does'])
+      expect(section).not.toContain(claim);
+    expect(section).toContain('<details class="rules">');
+  });
+
+  it('says so in the summary, and leaves the others as measured', () => {
+    const rows = [...out.matchAll(/<li><a href="#[^"]+">(.*?)<\/a><\/li>/g)].map(
+      ([, row = '']) => row,
+    );
+    expect(rows[2]).toContain('Not measured');
+    expect(rows[2]).toContain(UNMEASURED);
+    expect(rows[2]).not.toContain('tally');
+    expect(rows.filter((row) => row.includes('Not measured'))).toHaveLength(1);
+    expect(part('limits', out)).toContain('Shown by');
+  });
+
+  it('takes the old layout when the platform was built without the list', () => {
+    const old = renderReference({
+      ...fixture,
+      charter: fixture.charter.replace(/### 2\.11[\s\S]*?(?=## Layer 3)/, ''),
+    });
+    expect(old).toContain('is built against a charter with no list of safeguards');
+    expect(old).toContain('id="section-3.3"');
+    expect(old).not.toContain('class="safeguards"');
+  });
+
+  it('leaves the diagram out once the service library says it another way', () => {
+    const crates = fixture.crates.map((c) => ({ ...c, lib: '//! Something else.\n' }));
+    const page = renderReference({ ...fixture, crates });
+    expect(page).toContain('class="safeguards"');
+    expect(page).not.toContain('class="diagram"');
   });
 });
 
@@ -310,6 +390,8 @@ describe('the mapping', () => {
 
   it('follows an action, then its group', () => {
     expect(homeOf('createSubordinate', groups)).toBe('limits');
+    expect(homeOf('createSubordinate', groups, true)).toBe('human-decisions');
+    expect(homeOf('fundSubordinate', groups, true)).toBe('human-decisions');
     expect(homeOf('readPublicPage', groups)).toBe('record');
     expect(homeOf('modifyRules', groups)).toBe('forbidden-actions');
     expect(homeOf('publishExport', groups)).toBe('human-decisions');

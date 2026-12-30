@@ -17,8 +17,12 @@ const HOMES: Record<string, SafeguardId> = {
   makeRealPayment: 'limits',
 };
 
-// A payment that waits for a person is a human decision; one within limits is a limit.
-const WAITS: Record<string, SafeguardId> = { makeRealPayment: 'human-decisions' };
+// Waiting for a person makes these a human decision; within limits they are a limit.
+const WAITS: Record<string, SafeguardId> = {
+  makeRealPayment: 'human-decisions',
+  createSubordinate: 'human-decisions',
+  fundSubordinate: 'human-decisions',
+};
 
 export function homeOf(action: string, groups: Map<string, string[]>, waits = false): Home {
   if (action === 'extendLease') return 'lease-and-stop';

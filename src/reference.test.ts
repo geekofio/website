@@ -298,13 +298,13 @@ describe('renderReference', () => {
   });
 
   it('counts the numbered sections no policy is written from', () => {
-    expect(html).toContain('1 numbered section of the charter has no policy written from it.');
+    expect(html).toContain('1 numbered section of charter 1.2.3 has no policy written from it.');
     const longer = renderReference({
       ...sample,
       charter: `${charter}\n### 3.10 More\n\nText.\n\n### Thresholds\n\n<!--\n### 3.11 Draft\n-->\n\n### 4.1 Last\n`,
     });
     expect(longer).toContain(
-      '3 numbered sections of the charter have no policy written from them.',
+      '3 numbered sections of charter 1.2.3 have no policy written from them.',
     );
     const covered = renderReference({ ...sample, charter: charter.split('### 3.9')[0] ?? '' });
     expect(covered).not.toContain('no policy written');
@@ -525,12 +525,18 @@ describe('sources', () => {
     put('platform/crates/gateway/src/lib.rs', '//! Decides.\n');
     put('platform/crates/gateway/src/main.rs', '');
     put('platform/crates/README.md', 'not a crate');
+    put('platform/crates/server/Cargo.toml', manifest('geekofio-service = "1"'));
+    put('platform/crates/server/src/main.rs', '');
     const read = sources(vendor);
     expect(read.charter).toBe(enforced);
     expect(read.shownCharter).toBe(charter);
     expect([read.charterVersion, read.platformVersion]).toEqual(['6.0.0', '7.0.0']);
-    expect(read.crates.map((c) => [c.name, c.program])).toEqual([['gateway', true]]);
+    expect(read.crates.map((c) => [c.name, c.program, c.serves, c.lib !== undefined])).toEqual([
+      ['gateway', true, false, true],
+      ['server', true, true, false],
+    ]);
     const out = renderReference(read);
+    expect(out).toContain('the platform is 1 library.');
     expect(out).toContain('An agent may found subordinate agents.');
     expect(out).toContain('blob/v6.0.0/CHARTER.md">3.2</a>');
   });
@@ -556,7 +562,7 @@ describe('the fetched releases', () => {
       ...parsePolicies(fetched.policies.autonomous, 'autonomous'),
     ])
       expect(page).toContain(`<code>${p.id}</code>`);
-    const n = fetched.crates.length;
+    const n = fetched.crates.filter((c) => c.lib !== undefined).length;
     if (!rebuilt) expect(page).toContain(`is ${n} ${n === 1 ? 'library' : 'libraries'}.`);
   });
 });

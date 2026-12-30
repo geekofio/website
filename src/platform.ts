@@ -2,7 +2,8 @@ import { escape } from './markdown.ts';
 
 export interface Crate {
   name: string;
-  lib: string;
+  // The source of src/lib.rs, which a crate that is only a program lacks.
+  lib: string | undefined;
   program: boolean;
   // Whether it is a program built on the gateway that agents act through.
   serves: boolean;
@@ -47,11 +48,11 @@ const CALL = /Every call an agent makes is (.+?),? and then (.+?)\./;
 export function callPath(crates: Crate[]): CallPath | undefined {
   const service = crates.find((c) => c.name === 'service');
   if (!service) return undefined;
-  const said = CALL.exec(crateDoc(service.lib));
+  const said = CALL.exec(crateDoc(service.lib ?? ''));
   const steps = said?.[1]?.split(/,\s*/) ?? [];
   const ends = said?.[2]?.split(/,\s*(?:or\s+)?|\s+or\s+/) ?? [];
-  if (steps.length === 0 || ends.length < 2 || ends.length > 3)
-    throw new Error('the service library no longer says how a call is handled');
+  // The diagram illustrates and claims no evidence, so words it cannot be drawn from leave it out.
+  if (steps.length === 0 || ends.length < 2 || ends.length > 3) return undefined;
   return { steps: steps.map(escape), ends: ends.map(escape) };
 }
 

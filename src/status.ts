@@ -105,7 +105,8 @@ function safeguard(value: unknown, where: string): Safeguard {
     fail(where, 'is enforced, so it needs a case and nothing missing');
   if (status === 'partly' && (!cases.length || !missing.length))
     fail(where, 'is partly, so it needs a case and something missing');
-  if (status === 'not-yet' && cases.length) fail(where, 'is not-yet, so it can have no case');
+  if (status === 'not-yet' && (cases.length || !missing.length))
+    fail(where, 'is not-yet, so it needs something missing and no case');
   return found;
 }
 

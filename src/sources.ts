@@ -55,7 +55,7 @@ export function sources(vendor = 'vendor'): Sources {
       const program = isProgram(dir, manifest);
       return {
         name,
-        lib: read(`${dir}/src/lib.rs`),
+        lib: existsSync(`${dir}/src/lib.rs`) ? read(`${dir}/src/lib.rs`) : undefined,
         program,
         serves: program && isGateway(name, manifest),
       };

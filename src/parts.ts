@@ -152,13 +152,14 @@ function numberedSections(charter: string): string[] {
   return [...charter.matchAll(/^### (\d+\.\d+) /gm)].map(([, n = '']) => n);
 }
 
-export function unwritten(charter: string, policies: Policy[]): string {
+export function unwritten(sources: Sources, policies: Policy[]): string {
   const cited = new Set(policies.flatMap((p) => p.sections));
-  const rest = numberedSections(charter).filter((n) => !cited.has(n)).length;
+  const rest = numberedSections(sources.charter).filter((n) => !cited.has(n)).length;
   if (rest === 0) return '';
+  const charter = `charter ${sources.charterVersion}`;
   const said =
     rest === 1
-      ? '1 numbered section of the charter has no policy written from it.'
-      : `${rest} numbered sections of the charter have no policy written from them.`;
+      ? `1 numbered section of ${charter} has no policy written from it.`
+      : `${rest} numbered sections of ${charter} have no policy written from them.`;
   return `<p class="unchecked">${said}</p>`;
 }

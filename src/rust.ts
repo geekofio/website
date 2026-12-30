@@ -2,7 +2,7 @@
 
 // The start of anything whose contents must not be read as code.
 const OPAQUE =
-  /\/\/[^\n]*|\/\*|(?<!\w)b?r(#*)"[\s\S]*?"\1|"(?:[^"\\]|\\[\s\S])*"|'(?:\\[^']+|[^'\\\n])'/g;
+  /\/\/[^\n]*|\/\*|(?<!\w)b?r(#*)"[\s\S]*?"\1|"(?:[^"\\]|\\[\s\S])*"|'(?:\\[\s\S][^'\n]*|[^'\\\n])'/g;
 
 function commentEnd(source: string, from: number): number {
   const marks = /\/\*|\*\//g;

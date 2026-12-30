@@ -63,23 +63,42 @@ function lists(charter: string, number: string, ordered: boolean): Tokens.List[]
     .filter((t): t is Tokens.List => t.type === 'list' && t.ordered === ordered);
 }
 
-// Nothing unless the charter lists exactly the six safeguards, in order, to organize the page by.
-export function safeguardSentences(charter: string): Record<SafeguardId, string> | undefined {
-  const bullets = (lists(charter, '2.11', false)[0]?.items ?? []).map(({ text }) => {
+const spaced = (text: string): string => text.replace(/\s+/g, ' ').trim();
+
+function bullets(charter: string): [lead: string, words: string][] {
+  return (lists(charter, '2.11', false)[0]?.items ?? []).map(({ text }) => {
     const [, lead = '', rest = ''] = /^([^.]+)\.\s+([\s\S]+)$/.exec(text) ?? [];
-    return { lead, rest };
+    return [lead, spaced(rest)];
   });
+}
+
+export interface Quoted {
+  sentence: string;
+  // Whether the platform was measured against these words.
+  measured: boolean;
+}
+
+// Nothing unless the shown charter lists exactly the six safeguards, in order.
+export function safeguardSentences(
+  shown: string,
+  measuredAgainst: string,
+): Record<SafeguardId, Quoted> | undefined {
+  const listed = bullets(shown);
   const expected = SAFEGUARD_IDS.map((id) => LEADS[id]);
-  if (bullets.map((b) => b.lead).join('; ') !== expected.join('; ')) return undefined;
+  if (listed.map(([lead]) => lead).join('; ') !== expected.join('; ')) return undefined;
+  const then = new Map(bullets(measuredAgainst));
   return Object.fromEntries(
-    SAFEGUARD_IDS.map((id, i) => [id, renderInline(bullets[i]?.rest ?? '')]),
-  ) as Record<SafeguardId, string>;
+    SAFEGUARD_IDS.map((id, i) => {
+      const [lead = '', words = ''] = listed[i] ?? [];
+      return [id, { sentence: renderInline(words), measured: then.get(lead) === words }];
+    }),
+  ) as Record<SafeguardId, Quoted>;
 }
 
 // The floors by their numbers in the charter, or nothing when two share one.
 function charterFloors(charter: string): Map<number, string> | undefined {
   const found = lists(charter, '1.2', true).flatMap((list) =>
-    list.items.map(({ text }, i) => [Number(list.start) + i, renderInline(text)] as const),
+    list.items.map(({ text }, i) => [Number(list.start) + i, spaced(text)] as const),
   );
   const floors = new Map(found);
   return floors.size === found.length ? floors : undefined;
@@ -139,7 +158,10 @@ export function otherPolicies(
     </section>`;
 }
 
-function section(sources: Sources, safeguard: Safeguard, sentence: string, filed: string): string {
+const UNMEASURED = 'The platform has not been measured against this wording yet.';
+
+// What the platform's status says of a safeguard: how far it is held, and by which tests.
+function findings(sources: Sources, safeguard: Safeguard): string {
   const { id } = safeguard;
   const shown = safeguard.cases.length
     ? folded(
@@ -150,20 +172,25 @@ function section(sources: Sources, safeguard: Safeguard, sentence: string, filed
         'shown',
       )
     : '<p>No test shows this yet.</p>';
-  return `<section class="clause safeguard" id="${id}">
-      <div class="text">
-        <h2>${LEADS[id]}</h2>
-        <p>${badge(STATE[safeguard.status])}</p>
-        <blockquote><p>${sentence}</p></blockquote>
-        <p class="read"><a href="/charter#2.11">Read section 2.11 in the charter</a></p>
-        <h3>What the software does</h3>
+  return `<h3>What the software does</h3>
         ${sentenceList(safeguard.does, 'Nothing yet.')}
         <h3>Shown by</h3>
         ${shown}
         <div class="missing">
           <h3>Not yet</h3>
           ${sentenceList(safeguard.missing, 'Nothing is listed as missing.')}
-        </div>
+        </div>`;
+}
+
+function section(sources: Sources, safeguard: Safeguard, quoted: Quoted, filed: string): string {
+  const { id } = safeguard;
+  const state = quoted.measured ? `\n        <p>${badge(STATE[safeguard.status])}</p>` : '';
+  return `<section class="clause safeguard" id="${id}">
+      <div class="text">
+        <h2>${LEADS[id]}</h2>${state}
+        <blockquote><p>${quoted.sentence}</p></blockquote>
+        <p class="read"><a href="/charter#2.11">Read section 2.11 in the charter</a></p>
+        ${quoted.measured ? findings(sources, safeguard) : `<p class="notice">${UNMEASURED}</p>`}
       </div>
       <aside>
         ${filed}
@@ -174,15 +201,20 @@ function section(sources: Sources, safeguard: Safeguard, sentence: string, filed
 function tally({ cases, missing }: Safeguard): string {
   const tests = new Set(cases.map((c) => c.test)).size;
   const shown = tests ? count(tests, 'test', 'tests') : 'no tests yet';
-  return `${shown} · ${missing.length ? `${missing.length} not yet` : 'nothing missing'}`;
+  const left = missing.length
+    ? `${count(missing.length, 'thing', 'things')} missing`
+    : 'nothing missing';
+  return `${shown} · ${left}`;
 }
 
-function summary(safeguards: Safeguard[]): string {
+function summary(safeguards: Safeguard[], quoted: Record<SafeguardId, Quoted>): string {
   const rows = safeguards
-    .map(
-      (s) =>
-        `<li><a href="#${s.id}"><span class="name">${LEADS[s.id]}</span> ${badge(STATE[s.status])} <span class="tally">${tally(s)}</span> <span class="line">${plain(s.summary)}</span></a></li>`,
-    )
+    .map((s) => {
+      const said = quoted[s.id].measured
+        ? `${badge(STATE[s.status])} <span class="tally">${tally(s)}</span> <span class="line">${plain(s.summary)}</span>`
+        : `${badge({ said: 'Not measured', kind: 'none' })} <span class="line">${UNMEASURED}</span>`;
+      return `<li><a href="#${s.id}"><span class="name">${LEADS[s.id]}</span> ${said}</a></li>`;
+    })
     .join('');
   return `<h2 id="safeguards">The six safeguards</h2>
       <ul class="safeguards">${rows}</ul>`;
@@ -199,7 +231,7 @@ function example(sources: Sources, { title, steps }: Status['example']): string 
     })
     .join('');
   const diagram = path
-    ? `<aside><figure>${callSvg(path)}<figcaption>How the software handles any call. The steward is the person who answers for the organization.</figcaption></figure></aside>`
+    ? `<aside><figure>${callSvg(path)}<figcaption>How the gateway handles a request. The steward is the person who answers for the organization.</figcaption></figure></aside>`
     : '';
   return `<section class="clause" id="example">
       <div class="text">
@@ -212,9 +244,10 @@ function example(sources: Sources, { title, steps }: Status['example']): string 
 }
 
 // Each floor the charter lists, with what the platform says about the floor of that number.
-function floorList(floors: Floor[], charter: string): string {
+function floorList(floors: Floor[], charter: string, measuredAgainst: string): string {
   const texts = [...(charterFloors(charter) ?? [])];
   const known = new Map(floors.map((f) => [f.number, f]));
+  const then = charterFloors(measuredAgainst);
   if (!texts.some(([number]) => known.has(number)))
     return `<section class="clause" id="floors">
       <div class="text">
@@ -224,10 +257,18 @@ function floorList(floors: Floor[], charter: string): string {
     </section>`;
   const items = texts
     .map(([number, text]) => {
-      const floor = known.get(number);
+      // A note is evidence only for the words it was written against, in a list of the same length.
+      const floor =
+        texts.length === floors.length && then?.get(number) === text
+          ? known.get(number)
+          : undefined;
       const state = floor ? ` ${badge(CHECK[floor.status])}` : '';
-      const note = floor ? plain(floor.note) : 'The platform says nothing about this floor yet.';
-      return `<li id="floor-${number}"><span class="number">Floor ${number}</span>${state}<p>${text}</p><p class="soft">${note}</p></li>`;
+      const note = floor
+        ? plain(floor.note)
+        : texts.length === floors.length
+          ? "This floor's text has changed since the platform was last measured against it."
+          : 'The list of floors has changed since the platform was last measured against it.';
+      return `<li id="floor-${number}"><span class="number">Floor ${number}</span>${state}<p>${renderInline(text)}</p><p class="soft">${note}</p></li>`;
     })
     .join('');
   return `<section class="clause" id="floors">
@@ -252,7 +293,7 @@ function gapList(gaps: string[]): string {
 export function renderSafeguards(
   sources: Sources,
   status: Status,
-  quoted: Record<SafeguardId, string>,
+  quoted: Record<SafeguardId, Quoted>,
 ): string {
   const groups = parseGroups(sources.policies.schema);
   const isFlagged = (c: Case): boolean => flagged(c.action, groups);
@@ -278,21 +319,21 @@ export function renderSafeguards(
   const enforced =
     sources.charterVersion === sources.shownCharterVersion
       ? ''
-      : ` The policies come from <a href="${CHARTER}/tree/v${sources.charterVersion}">charter ${sources.charterVersion}</a>, which this platform is built against.`;
+      : ` The policies come from <a href="${CHARTER}/tree/v${sources.charterVersion}">charter ${sources.charterVersion}</a>, which this platform is built and measured against.`;
 
   return `<div class="intro">
       <h1>How the rules are enforced</h1>
       <p>Agents, the software that finds and shares out work, are meant to act only through a gateway, a program that checks each request. Here are the charter's six safeguards and whether software holds each one today.</p>
       <p class="soft">Built from ${shown} and ${platform}.${idle && ` ${idle}`}</p>
     </div>
-    ${summary(status.safeguards)}
+    ${summary(status.safeguards, quoted)}
     ${example(sources, status.example)}
     ${sections.join('\n')}
     ${otherPolicies(sources, ...under('other'), isFlagged, 'These are not yet filed under a safeguard.')}
-    ${floorList(status.floors, sources.shownCharter)}
+    ${floorList(status.floors, sources.shownCharter, sources.charter)}
     ${gapList(status.gaps)}
     ${unwritten(
-      sources.charter,
+      sources,
       policies.map((p) => p.policy),
     )}
     <p class="soft stamp">This page is built from ${shown} and ${platform}.${enforced} The policies are licensed under the <a href="${CHARTER}/blob/v${sources.charterVersion}/policies/LICENSE">GNU Affero General Public License v3.0</a>.</p>`;
