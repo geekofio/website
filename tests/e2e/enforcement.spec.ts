@@ -81,6 +81,56 @@ test('a page with nothing fully enforced fits and reads', async ({ page }, info)
   await shot(page, `none-enforced-${width}`);
 });
 
+test('every link to a case has a name of its own', async ({ page }) => {
+  const status = readFileSync('tests/fixtures/status-none-enforced.json', 'utf8');
+  await open(page, { ...fixture, status });
+  for (const more of await page.locator('details.more > summary').all())
+    if (await more.isVisible()) await more.click();
+  const links = page.locator('.shown a');
+  await expect(links.first()).toHaveAccessibleName(
+    'the test The lease has run out and an agent asks to do something new. Refused.',
+  );
+  const names: string[] = [];
+  for (const link of await links.all())
+    names.push((await link.ariaSnapshot()).split('\n')[0] ?? '');
+  expect(names.length).toBeGreaterThan(20);
+  expect(new Set(names).size).toBe(names.length);
+});
+
+test('a long name set as code does not widen the page', async ({ page }) => {
+  const long = `\`${'a_very_long_name_'.repeat(6)}\``;
+  const status = (fixture.status ?? '')
+    .replace('Agents cannot renew it.', `Agents cannot renew ${long}.`)
+    .replace('can stop them at once.', `can stop ${long}.`)
+    .replace('Nothing checks this yet.', `Nothing checks ${long}.`);
+  await open(page, { ...fixture, status });
+  await expect(page.locator('main code', { hasText: 'a_very_long_name_' })).toHaveCount(3);
+  await fitsWidth(page);
+});
+
+test('what maps to no safeguard is shown under other policies', async ({ page }, info) => {
+  test.skip(info.project.name === 'tablet', 'checked narrow and wide');
+  const width = WIDTHS[info.project.name] ?? 375;
+  if (info.project.name === 'desktop') await page.setViewportSize({ width, height: 800 });
+  const { policies } = fixture;
+  const cases = JSON.stringify([
+    ...(JSON.parse(policies.cases) as unknown[]),
+    { name: 'messageBusiness', action: 'messageBusiness', permitted: 'deny', autonomous: 'deny' },
+  ]);
+  const permitted = `${policies.permitted}
+// Charter 3.3, writing to a business about work
+@id("permit-message-to-business")
+permit (principal, action == Geekofio::Action::"messageBusiness", resource);
+`;
+  await open(page, { ...fixture, policies: { ...policies, cases, permitted } });
+  const other = page.locator('#other-policies');
+  await other.locator('details.rules > summary').click();
+  await expect(other.getByRole('heading', { level: 2 })).toHaveText('Other policies');
+  await fitsWidth(page);
+  await page.evaluate(() => document.fonts.ready);
+  await other.screenshot({ path: `test-results/screens/${info.project.name}-other-${width}.png` });
+});
+
 test('each row of the summary reaches its section', async ({ page }) => {
   await open(page, fixture);
   for (const id of IDS) {

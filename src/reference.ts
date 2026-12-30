@@ -4,15 +4,15 @@ import {
   PLATFORM,
   charterHref,
   count,
-  numberedSections,
   outcomeGroups,
   policyRows,
   sectionText,
-  unchecked,
+  unwritten,
   type Sources,
 } from './parts.ts';
 import { callPath, callSvg, running, type Crate } from './platform.ts';
 import {
+  flagged,
   parseCases,
   parseGroups,
   parsePolicies,
@@ -20,7 +20,7 @@ import {
   type Case,
   type Policy,
 } from './policies.ts';
-import { renderSafeguards, safeguardBullets } from './safeguards.ts';
+import { otherPolicies, renderSafeguards, safeguardSentences } from './safeguards.ts';
 import { parseStatus, testLine, type Status } from './status.ts';
 
 export type { Sources };
@@ -30,7 +30,13 @@ const UNPUBLISHED =
 const UNLISTED =
   'The released charter does not yet list the safeguards this page is organized by, so this page shows only the policies written from it.';
 
-function clause(sources: Sources, number: string, cases: Case[], policies: Policy[]): string {
+function clause(
+  sources: Sources,
+  number: string,
+  cases: Case[],
+  policies: Policy[],
+  isFlagged: (c: Case) => boolean,
+): string {
   const { title, html } = sectionText(sources.charter, number);
   const href = charterHref(sources, number);
   return `<section class="clause" id="section-${number}">
@@ -40,7 +46,7 @@ function clause(sources: Sources, number: string, cases: Case[], policies: Polic
         <p class="read"><a href="${href}">Read section ${number} in the charter</a></p>
       </div>
       <aside>
-        ${outcomeGroups(cases)}
+        ${outcomeGroups(cases, isFlagged)}
         ${policyRows(sources, policies)}
       </aside>
     </section>`;
@@ -72,9 +78,13 @@ function renderPolicies(sources: Sources, notice: string): string {
     ...parsePolicies(sources.policies.permitted, 'permitted'),
     ...parsePolicies(sources.policies.autonomous, 'autonomous'),
   ];
-  const home = (c: Case): string => sectionOf(c.action, policies, groups);
+  const home = (c: Case): string | undefined => sectionOf(c.action, policies, groups);
+  const isFlagged = (c: Case): boolean => flagged(c.action, groups);
   const numbers = [
-    ...new Set([...policies.map((p) => p.sections[0] ?? ''), ...cases.map(home)]),
+    ...new Set([
+      ...policies.map((p) => p.sections[0] ?? ''),
+      ...cases.map(home).filter((n) => n !== undefined),
+    ]),
   ].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
   const clauses = numbers.map((n) =>
     clause(
@@ -82,13 +92,18 @@ function renderPolicies(sources: Sources, notice: string): string {
       n,
       cases.filter((c) => home(c) === n),
       policies.filter((p) => p.sections[0] === n),
+      isFlagged,
     ),
   );
+  const unfiled = cases.filter((c) => home(c) === undefined);
+  if (unfiled.length)
+    clauses.push(
+      otherPolicies(sources, [], unfiled, isFlagged, 'No policy names the actions of these cases.'),
+    );
   const written =
     numbers.length === 1
       ? '1 section of the charter is written as policies, so that software can check each thing an agent asks to do. It is shown here with the cases that test it.'
       : `${numbers.length} sections of the charter are written as policies, so that software can check each thing an agent asks to do. Each is shown here with the cases that test it.`;
-  const cited = new Set([...numbers, ...policies.flatMap((p) => p.sections)]).size;
   return `<div class="intro">
       <h1>How the rules are enforced</h1>
       <p class="notice">${notice}</p>
@@ -97,7 +112,7 @@ function renderPolicies(sources: Sources, notice: string): string {
     </div>
     ${clauses.join('\n')}
     ${decision(sources.crates, sources.platformVersion)}
-    ${unchecked(numberedSections(sources.charter).length - cited)}
+    ${unwritten(sources.charter, policies)}
     <p class="soft stamp">This page is built from <a href="${CHARTER}/tree/v${sources.charterVersion}">charter ${sources.charterVersion}</a> and <a href="${PLATFORM}/tree/v${sources.platformVersion}">platform ${sources.platformVersion}</a>. The policies are licensed under the <a href="${CHARTER}/blob/v${sources.charterVersion}/policies/LICENSE">GNU Affero General Public License v3.0</a>.</p>`;
 }
 
@@ -118,7 +133,7 @@ export function renderReference(given: Sources): string {
   };
   const status = published(sources);
   if (!status) return renderPolicies(sources, UNPUBLISHED);
-  const bullets = safeguardBullets(sources.shownCharter);
-  if (!bullets) return renderPolicies(sources, UNLISTED);
-  return renderSafeguards(sources, status, bullets);
+  const quoted = safeguardSentences(sources.shownCharter);
+  if (!quoted) return renderPolicies(sources, UNLISTED);
+  return renderSafeguards(sources, status, quoted);
 }

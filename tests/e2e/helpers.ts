@@ -1,5 +1,6 @@
-import { existsSync, readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { renderReference } from '../../src/reference.ts';
+import { sources } from '../../src/sources.ts';
 
 export async function shot(page: Page, name: string): Promise<void> {
   await page.evaluate(() => document.fonts.ready);
@@ -18,8 +19,5 @@ export async function fitsWidth(page: Page): Promise<void> {
 
 // Whether the fetched releases lay the enforcement page out by safeguard.
 export function rebuilt(): boolean {
-  return (
-    existsSync('vendor/platform/conformance/status.json') &&
-    /^### 2\.11 Safeguards/m.test(readFileSync('vendor/charter/CHARTER.md', 'utf8'))
-  );
+  return renderReference(sources()).includes('class="safeguards"');
 }

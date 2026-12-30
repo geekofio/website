@@ -204,6 +204,25 @@ describe('renderReference', () => {
     expect(refused?.body).toMatch(/d="M2.8 9.2 9.2 2.8"\/><\/svg> Refused and flagged </);
   });
 
+  it('says flagged only for refusals of forbidden actions', () => {
+    const headings = (page: string, id: string): string[] =>
+      groups(part(id, page))
+        .filter((g) => g.outcome === 'refused')
+        .map((g) => `${/<\/svg> (.+?) <span/.exec(g.body)?.[1]} ${g.total}`);
+    expect(headings(html, '3.8')).toEqual(['Refused 1']);
+    const both = renderReference({
+      ...sample,
+      policies: {
+        ...sample.policies,
+        cases: JSON.stringify([
+          ...cases,
+          { name: 'too dear', action: 'readPage', permitted: 'deny', autonomous: 'deny' },
+        ]),
+      },
+    });
+    expect(headings(both, '3.3')).toEqual(['Refused and flagged 1', 'Refused 1']);
+  });
+
   it('lists every case exactly once, with counts that sum to them all', () => {
     const page = withCases(7);
     expect(listed(page).sort()).toEqual(
@@ -278,19 +297,17 @@ describe('renderReference', () => {
     expect(one).toContain('<p>1 section of the charter is written as policies');
   });
 
-  it('counts the numbered sections that nothing checks', () => {
-    expect(html).toContain(
-      'The other numbered section of the charter is text. Nothing checks it yet.',
-    );
+  it('counts the numbered sections no policy is written from', () => {
+    expect(html).toContain('1 numbered section of the charter has no policy written from it.');
     const longer = renderReference({
       ...sample,
       charter: `${charter}\n### 3.10 More\n\nText.\n\n### Thresholds\n\n<!--\n### 3.11 Draft\n-->\n\n### 4.1 Last\n`,
     });
     expect(longer).toContain(
-      'The other 3 numbered sections of the charter are text. Nothing checks them yet.',
+      '3 numbered sections of the charter have no policy written from them.',
     );
     const covered = renderReference({ ...sample, charter: charter.split('### 3.9')[0] ?? '' });
-    expect(covered).not.toContain('Nothing checks');
+    expect(covered).not.toContain('no policy written');
     const second = renderReference({
       ...sample,
       policies: {
@@ -298,7 +315,7 @@ describe('renderReference', () => {
         permitted: permitted.replace('// Charter 3.8,', '// Charter 3.8 and 3.9,'),
       },
     });
-    expect(second).not.toContain('Nothing checks');
+    expect(second).not.toContain('no policy written');
   });
 
   it('refuses a platform without libraries', () => {
@@ -460,13 +477,17 @@ describe('renderReference', () => {
     );
   });
 
-  it('refuses a case whose action no policy covers', () => {
+  it('shows a case whose action no policy covers under other policies', () => {
     const stray = [
       ...cases,
       { name: 'stray', action: 'stray', permitted: 'deny', autonomous: 'deny' },
     ];
     const policies = { ...sample.policies, cases: JSON.stringify(stray) };
-    expect(() => renderReference({ ...sample, policies })).toThrow(/stray is not in the schema/);
+    const out = renderReference({ ...sample, policies });
+    const other = out.split('id="other-policies"')[1]?.split('</section>')[0] ?? '';
+    expect(other).toContain('<h2>Other policies</h2>');
+    expect(other).toContain('<li>Stray</li>');
+    expect(html).not.toContain('id="other-policies"');
   });
 });
 

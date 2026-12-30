@@ -170,7 +170,8 @@ test('the enforcement page shows each section beside its cases and policies', as
     `${total} ${total === 1 ? 'section' : 'sections'} of the charter`,
   );
   await expect(page.locator('.intro')).toContainText(/of the platform is \d+ librar(y|ies)\./);
-  await expect(page.locator('.outcome')).toHaveCount(total * 3);
+  // A section can head its refusals twice, but has one group of each other outcome.
+  await expect(shown.locator('.outcome[data-outcome="waits"]')).toHaveCount(total);
   await expect(page.locator('.cases li')).toHaveCount(cases.length);
   const first = shown.first();
   await expect(first.getByRole('heading', { level: 2 })).toBeVisible();
@@ -178,7 +179,10 @@ test('the enforcement page shows each section beside its cases and policies', as
   if (await page.locator('#decision').count())
     await expect(page.locator('#decision svg.diagram')).toBeVisible();
   const unchecked = page.locator('.unchecked');
-  if (await unchecked.count()) await expect(unchecked).toContainText(/^The other (\d+ )?numbered/);
+  if (await unchecked.count())
+    await expect(unchecked).toContainText(
+      /^\d+ numbered sections? of the charter (has|have) no policy/,
+    );
   await expect(page.locator('details[open]')).toHaveCount(0);
   for (const summary of await page.locator('summary:visible').all()) {
     const box = await summary.boundingBox();

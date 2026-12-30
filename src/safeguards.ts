@@ -1,4 +1,5 @@
 import { marked, type Tokens } from 'marked';
+import { homeOf, policyHomes } from './filing.ts';
 import { escape, renderInline } from './markdown.ts';
 import {
   CHARTER,
@@ -6,15 +7,15 @@ import {
   count,
   folded,
   mark,
-  numberedSections,
   outcomeGroups,
   policyRows,
   sectionSource,
-  unchecked,
+  unwritten,
   type Sources,
 } from './parts.ts';
 import { callPath, callSvg, running } from './platform.ts';
 import {
+  flagged,
   parseCases,
   parseGroups,
   parsePolicies,
@@ -43,16 +44,6 @@ const LEADS: Record<SafeguardId, string> = {
   'one-step': 'One step',
 };
 
-// Which safeguard a policy or case falls under, by its action or that action's group.
-const HOMES: Record<string, SafeguardId> = {
-  Free: 'record',
-  Approval: 'human-decisions',
-  Forbidden: 'forbidden-actions',
-  createSubordinate: 'limits',
-  fundSubordinate: 'limits',
-  retireSubordinate: 'limits',
-};
-
 const STATE: Record<State, { said: string; kind: Outcome | 'none' }> = {
   enforced: { said: 'Enforced and tested', kind: 'allowed' },
   partly: { said: 'Partly', kind: 'waits' },
@@ -61,66 +52,37 @@ const STATE: Record<State, { said: string; kind: Outcome | 'none' }> = {
 
 const CHECK: Record<Check, { said: string; kind: Outcome | 'none' }> = {
   software: { said: 'Checked by software', kind: 'allowed' },
-  human: { said: 'Reviewed by a person', kind: 'waits' },
+  human: { said: 'Left to a person', kind: 'waits' },
   neither: { said: 'Not checked yet', kind: 'none' },
 };
 
-export function safeguardOf(action: string, groups: Map<string, string[]>): SafeguardId {
-  const own = groups.get(action);
-  if (!own) throw new Error(`action ${action} is not in the schema`);
-  for (const name of [action, ...own]) {
-    const home = Object.hasOwn(HOMES, name) ? HOMES[name] : undefined;
-    if (home) return home;
-  }
-  throw new Error(`action ${action} falls under no safeguard`);
-}
-
-export function policyHomes(policy: Policy, groups: Map<string, string[]>): SafeguardId[] {
-  const scope = policy.source.split(/\bwhen\b|\bunless\b/)[0] ?? '';
-  const named = [...scope.matchAll(/Action::"(\w+)"/g)].map(([, name = '']) => name);
-  if (!named.length) throw new Error(`policy ${policy.id} falls under no safeguard`);
-  return [...new Set(named.map((name) => safeguardOf(name, groups)))];
-}
-
-function listItems(charter: string, number: string, ordered: boolean): Tokens.ListItem[] {
+function lists(charter: string, number: string, ordered: boolean): Tokens.List[] {
   const section = sectionSource(charter, number) ?? '';
-  const found = marked
+  return marked
     .lexer(section)
-    .find((t): t is Tokens.List => t.type === 'list' && t.ordered === ordered);
-  return found?.items ?? [];
+    .filter((t): t is Tokens.List => t.type === 'list' && t.ordered === ordered);
 }
 
-interface Bullet {
-  lead: string;
-  rest: string;
-}
-
-// Nothing when the charter has no list of safeguards to organize the page by.
-export function safeguardBullets(charter: string): Bullet[] | undefined {
-  const bullets = listItems(charter, '2.11', false).map(({ text }) => {
+// Nothing unless the charter lists exactly the six safeguards, in order, to organize the page by.
+export function safeguardSentences(charter: string): Record<SafeguardId, string> | undefined {
+  const bullets = (lists(charter, '2.11', false)[0]?.items ?? []).map(({ text }) => {
     const [, lead = '', rest = ''] = /^([^.]+)\.\s+([\s\S]+)$/.exec(text) ?? [];
     return { lead, rest };
   });
-  const leads = SAFEGUARD_IDS.map((id) => LEADS[id]);
-  return bullets.some((b) => leads.includes(b.lead)) ? bullets : undefined;
-}
-
-function sentences(charter: string, bullets: Bullet[]): Record<SafeguardId, string> {
   const expected = SAFEGUARD_IDS.map((id) => LEADS[id]);
-  if (bullets.map((b) => b.lead).join('; ') !== expected.join('; '))
-    throw new Error(
-      `charter section 2.11 lists ${bullets.map((b) => b.lead || '?').join('; ')}, and the safeguards are ${expected.join('; ')}`,
-    );
+  if (bullets.map((b) => b.lead).join('; ') !== expected.join('; ')) return undefined;
   return Object.fromEntries(
     SAFEGUARD_IDS.map((id, i) => [id, renderInline(bullets[i]?.rest ?? '')]),
   ) as Record<SafeguardId, string>;
 }
 
-function floorTexts(charter: string): string[] {
-  const items = listItems(charter, '1.2', true);
-  if (items.length !== 10)
-    throw new Error(`charter section 1.2 lists ${items.length} floors, not 10`);
-  return items.map(({ text }) => renderInline(text));
+// The floors by their numbers in the charter, or nothing when two share one.
+function charterFloors(charter: string): Map<number, string> | undefined {
+  const found = lists(charter, '1.2', true).flatMap((list) =>
+    list.items.map(({ text }, i) => [Number(list.start) + i, renderInline(text)] as const),
+  );
+  const floors = new Map(found);
+  return floors.size === found.length ? floors : undefined;
 }
 
 // A sentence from the platform, with anything it marks as code set as code.
@@ -142,31 +104,49 @@ function sentenceList(items: string[], none: string): string {
   return `<ul>${items.map((item) => `<li>${plain(item)}</li>`).join('')}</ul>`;
 }
 
-function rules(sources: Sources, policies: Policy[], cases: Case[]): string {
+function rules(
+  sources: Sources,
+  policies: Policy[],
+  cases: Case[],
+  isFlagged: (c: Case) => boolean,
+): string {
   if (!policies.length && !cases.length)
-    return '<p class="soft">No policy bears on this safeguard.</p>';
-  const rows = policyRows(sources, policies);
+    return '<p class="soft">No policy is filed under this safeguard.</p>';
   const held = new Set(policies.map((p) => `${p.id} ${p.source}`)).size;
   return `<details class="rules"><summary><span class="what">Policies and their cases <span class="soft">${count(held, 'policy', 'policies')}, ${count(cases.length, 'case', 'cases')}</span></span></summary>
-        ${outcomeGroups(cases)}
-        ${held ? rows : ''}
+        ${outcomeGroups(cases, isFlagged)}
+        ${held ? policyRows(sources, policies) : ''}
       </details>`;
 }
 
-function section(
+// What maps to no safeguard is still shown.
+export function otherPolicies(
   sources: Sources,
-  safeguard: Safeguard,
-  sentence: string,
   policies: Policy[],
   cases: Case[],
+  isFlagged: (c: Case) => boolean,
+  said: string,
 ): string {
+  if (!policies.length && !cases.length) return '';
+  return `<section class="clause" id="other-policies">
+      <div class="text">
+        <h2>Other policies</h2>
+        <p>${said}</p>
+      </div>
+      <aside>
+        ${rules(sources, policies, cases, isFlagged)}
+      </aside>
+    </section>`;
+}
+
+function section(sources: Sources, safeguard: Safeguard, sentence: string, filed: string): string {
   const { id } = safeguard;
   const shown = safeguard.cases.length
     ? folded(
-        safeguard.cases.map(
-          (c, i) =>
-            `<span id="${id}-case-${i}">${plain(c.says)}</span> <a href="${testHref(sources, c.test)}" aria-describedby="${id}-case-${i}">the test</a>`,
-        ),
+        safeguard.cases.map((c, i) => {
+          const said = `${id}-case-${i}`;
+          return `<span id="${said}">${plain(c.says)}</span> <a id="${said}-test" href="${testHref(sources, c.test)}" aria-labelledby="${said}-test ${said}">the test</a>`;
+        }),
         'shown',
       )
     : '<p>No test shows this yet.</p>';
@@ -186,7 +166,7 @@ function section(
         </div>
       </div>
       <aside>
-        ${rules(sources, policies, cases)}
+        ${filed}
       </aside>
     </section>`;
 }
@@ -231,16 +211,28 @@ function example(sources: Sources, { title, steps }: Status['example']): string 
     </section>`;
 }
 
-function floorList(floors: Floor[], texts: string[]): string {
-  const items = floors
-    .map(
-      ({ number, status, note }) =>
-        `<li id="floor-${number}"><span class="number">Floor ${number}</span> ${badge(CHECK[status])}<p>${texts[number - 1]}</p><p class="soft">${plain(note)}</p></li>`,
-    )
+// Each floor the charter lists, with what the platform says about the floor of that number.
+function floorList(floors: Floor[], charter: string): string {
+  const texts = [...(charterFloors(charter) ?? [])];
+  const known = new Map(floors.map((f) => [f.number, f]));
+  if (!texts.some(([number]) => known.has(number)))
+    return `<section class="clause" id="floors">
+      <div class="text">
+        <h2>The floors</h2>
+        <p class="notice">This page cannot match the charter's floors to what the platform says about them, so it leaves them out. <a href="/charter">Read them in the charter</a>.</p>
+      </div>
+    </section>`;
+  const items = texts
+    .map(([number, text]) => {
+      const floor = known.get(number);
+      const state = floor ? ` ${badge(CHECK[floor.status])}` : '';
+      const note = floor ? plain(floor.note) : 'The platform says nothing about this floor yet.';
+      return `<li id="floor-${number}"><span class="number">Floor ${number}</span>${state}<p>${text}</p><p class="soft">${note}</p></li>`;
+    })
     .join('');
   return `<section class="clause" id="floors">
       <div class="text">
-        <h2>The ten floors</h2>
+        <h2>${texts.length === 10 ? 'The ten floors' : 'The floors'}</h2>
         <p>A floor is a rule that no other aim may override. Each is quoted from <a href="/charter#1.2">section 1.2 of the charter</a>.</p>
         <ul class="floors">${items}</ul>
       </div>
@@ -257,32 +249,28 @@ function gapList(gaps: string[]): string {
     </section>`;
 }
 
-export function renderSafeguards(sources: Sources, status: Status, bullets: Bullet[]): string {
-  const quoted = sentences(sources.shownCharter, bullets);
-  const floors = floorTexts(sources.shownCharter);
+export function renderSafeguards(
+  sources: Sources,
+  status: Status,
+  quoted: Record<SafeguardId, string>,
+): string {
   const groups = parseGroups(sources.policies.schema);
+  const isFlagged = (c: Case): boolean => flagged(c.action, groups);
   const policies = [
     ...parsePolicies(sources.policies.permitted, 'permitted'),
     ...parsePolicies(sources.policies.autonomous, 'autonomous'),
   ].map((p) => ({ policy: p, homes: policyHomes(p, groups) }));
   const cases = parseCases(sources.policies.cases).map((c) => ({
     held: c,
-    home: safeguardOf(c.action, groups),
+    home: homeOf(c.action, groups, c.outcome === 'waits'),
   }));
+  const under = (home: string): [Policy[], Case[]] => [
+    policies.filter((p) => p.homes.some((h) => h === home)).map((p) => p.policy),
+    cases.filter((c) => c.home === home).map((c) => c.held),
+  ];
   const sections = status.safeguards.map((s) =>
-    section(
-      sources,
-      s,
-      quoted[s.id],
-      policies.filter((p) => p.homes.includes(s.id)).map((p) => p.policy),
-      cases.filter((c) => c.home === s.id).map((c) => c.held),
-    ),
+    section(sources, s, quoted[s.id], rules(sources, ...under(s.id), isFlagged)),
   );
-
-  const covered = new Set(policies.flatMap((p) => p.policy.sections));
-  if (status.floors.some((f) => f.status === 'software')) covered.add('1.2');
-  if (status.safeguards.some((s) => s.status !== 'not-yet')) covered.add('2.11');
-  const rest = numberedSections(sources.shownCharter).filter((n) => !covered.has(n)).length;
 
   const idle = running(sources.crates, 'No part of the platform runs as a program yet.');
   const shown = `<a href="${CHARTER}/tree/v${sources.shownCharterVersion}">charter ${sources.shownCharterVersion}</a>`;
@@ -294,14 +282,18 @@ export function renderSafeguards(sources: Sources, status: Status, bullets: Bull
 
   return `<div class="intro">
       <h1>How the rules are enforced</h1>
-      <p>Agents, the software that finds and shares out work, act only through a gateway, a program that checks each request. Here are the charter's six safeguards and whether software holds each one today.</p>
+      <p>Agents, the software that finds and shares out work, are meant to act only through a gateway, a program that checks each request. Here are the charter's six safeguards and whether software holds each one today.</p>
       <p class="soft">Built from ${shown} and ${platform}.${idle && ` ${idle}`}</p>
     </div>
     ${summary(status.safeguards)}
     ${example(sources, status.example)}
     ${sections.join('\n')}
-    ${floorList(status.floors, floors)}
+    ${otherPolicies(sources, ...under('other'), isFlagged, 'These are not yet filed under a safeguard.')}
+    ${floorList(status.floors, sources.shownCharter)}
     ${gapList(status.gaps)}
-    ${unchecked(rest)}
+    ${unwritten(
+      sources.charter,
+      policies.map((p) => p.policy),
+    )}
     <p class="soft stamp">This page is built from ${shown} and ${platform}.${enforced} The policies are licensed under the <a href="${CHARTER}/blob/v${sources.charterVersion}/policies/LICENSE">GNU Affero General Public License v3.0</a>.</p>`;
 }

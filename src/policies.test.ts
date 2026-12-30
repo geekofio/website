@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseCases, parseGroups, parsePolicies, sectionOf } from './policies';
+import { flagged, lineage, parseCases, parseGroups, parsePolicies, sectionOf } from './policies';
 
 const row = (permitted: string, autonomous: string): string =>
   JSON.stringify([{ name: 'n', action: 'a', permitted, autonomous }]);
@@ -90,8 +90,40 @@ describe('sectionOf', () => {
     expect(sectionOf('readPublicPage', found, groups)).toBe('3.3');
   });
 
-  it('refuses an action no policy covers or the schema lacks', () => {
-    expect(() => sectionOf('orphan', found, groups)).toThrow(/no policy names/);
-    expect(() => sectionOf('missing', found, groups)).toThrow(/not in the schema/);
+  it('finds no section for an action no policy covers or the schema lacks', () => {
+    expect(sectionOf('orphan', found, groups)).toBeUndefined();
+    expect(sectionOf('missing', found, groups)).toBeUndefined();
+  });
+});
+
+describe('parseGroups', () => {
+  it('reads several actions declared together', () => {
+    const read = parseGroups('namespace N {\n  action a, b,\n    "c d" in [X, Y] appliesTo {\n}');
+    expect([...read]).toEqual([
+      ['a', ['X', 'Y']],
+      ['b', ['X', 'Y']],
+      ['c d', ['X', 'Y']],
+    ]);
+  });
+
+  it('reads one group given without brackets, however it is written', () => {
+    const read = parseGroups(
+      'action a in X;\naction b in N::Action::"Y" appliesTo {\n// action no in Z;\n};\n  action c;',
+    );
+    expect([...read]).toEqual([
+      ['a', ['X']],
+      ['b', ['Y']],
+      ['c', []],
+    ]);
+  });
+});
+
+describe('lineage', () => {
+  it('follows groups within groups, and stops at a loop', () => {
+    const nested = parseGroups('action Free;\naction Reads in Free;\naction read in [Reads];');
+    expect(lineage('read', nested)).toEqual(['read', 'Reads', 'Free']);
+    const loop = parseGroups('action a in b;\naction b in a;');
+    expect(lineage('a', loop)).toEqual(['a', 'b']);
+    expect(flagged('a', loop)).toBe(false);
   });
 });

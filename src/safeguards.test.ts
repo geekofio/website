@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseGroups, parsePolicies } from './policies';
 import { renderReference, type Sources } from './reference';
-import { policyHomes, safeguardOf } from './safeguards';
+import { homeOf, policyHomes } from './filing';
 import { sources } from './sources';
 
 const fixture = sources('tests/fixtures/sources');
@@ -53,8 +53,9 @@ describe('the page by safeguard', () => {
 
   it('links each case to its test at the released tag, at its line', () => {
     expect(part('lease-and-stop')).toContain(
-      '<span id="lease-and-stop-case-0">The lease has run out and an agent asks to do something new. Refused.</span> <a href="https://github.com/geekofio/platform/blob/v0.3.0/crates/service/tests/safeguards.rs#L4" aria-describedby="lease-and-stop-case-0">the test</a>',
+      '<span id="lease-and-stop-case-0">The lease has run out and an agent asks to do something new. Refused.</span> <a id="lease-and-stop-case-0-test" href="https://github.com/geekofio/platform/blob/v0.3.0/crates/service/tests/safeguards.rs#L4" aria-labelledby="lease-and-stop-case-0-test lease-and-stop-case-0">the test</a>',
     );
+    expect(part('lease-and-stop')).toContain('<a id="lease-and-stop-case-0-test" ');
   });
 
   const tallies = (html: string): string[] =>
@@ -109,7 +110,10 @@ describe('the page by safeguard', () => {
   it('puts every policy and case under the safeguard of its action', () => {
     const ids = (id: string): string[] =>
       [...part(id).matchAll(/<code>([a-z-]+)<\/code>/g)].map(([, p = '']) => p);
-    expect(ids('lease-and-stop')).toEqual([]);
+    expect(ids('lease-and-stop')).toEqual(['forbid-forbidden-tier']);
+    expect(part('lease-and-stop')).toContain('<li>Extend lease</li>');
+    expect(part('lease-and-stop')).toContain('1 policy, 1 case');
+    expect(part('forbidden-actions')).not.toContain('<li>Extend lease</li>');
     expect(ids('forbidden-actions')).toEqual(['forbid-forbidden-tier']);
     expect(ids('human-decisions')).toEqual(['permit-approval', 'forbid-agent-amending-core']);
     expect(ids('record')).toEqual(['permit-free']);
@@ -117,8 +121,7 @@ describe('the page by safeguard', () => {
     expect(ids('one-step')).toEqual([]);
     expect(part('limits')).toContain('2 policies, 3 cases');
     expect(part('record')).toContain('<li>Read public page</li>');
-    expect(part('one-step')).toContain('No policy bears on this safeguard.');
-    expect(part('lease-and-stop')).not.toContain('<details class="rules">');
+    expect(part('one-step')).toContain('No policy is filed under this safeguard.');
   });
 
   it('traces the example with a link from each step to its safeguard', () => {
@@ -142,13 +145,18 @@ describe('the page by safeguard', () => {
     expect(floors.match(/<li id="floor-\d+">/g)).toHaveLength(10);
     expect(floors).toContain('No severe exploitation');
     expect(floors).toContain('Checked by software');
-    expect(floors).toContain('Reviewed by a person');
+    expect(floors).toContain('Left to a person');
+    expect(floors).not.toContain('Reviewed');
     expect(floors).toContain('Not checked yet');
     expect(part('gaps').match(/<li>/g)).toHaveLength(3);
   });
 
-  it('counts the sections neither a policy nor the status covers', () => {
-    expect(page).toContain('The other 2 numbered sections of the charter are text.');
+  it('counts the numbered sections no policy is written from', () => {
+    expect(page).toContain('1 numbered section of the charter has no policy written from it.');
+  });
+
+  it('says the agents are meant to act through the gateway', () => {
+    expect(page).toContain('are meant to act only through a gateway');
   });
 
   it('names both charters when the platform is built against an older one', () => {
@@ -187,6 +195,16 @@ describe('the fallbacks', () => {
       'numbers something else 2.11',
       (t: string) => t.replace(/### 2\.11[\s\S]*?(?=## Layer 3)/, '### 2.11 Other\n\nText.\n\n'),
     ],
+    ['renames a safeguard', (t: string) => t.replace('- One step.', '- A single step.')],
+    ['drops a safeguard', (t: string) => t.replace(/^- Limits\..*\n/m, '')],
+    [
+      'adds a safeguard',
+      (t: string) => t.replace('- One step.', '- A new one. Text.\n- One step.'),
+    ],
+    [
+      'reorders the safeguards',
+      (t: string) => t.replace(/^(- A record\..*\n)(- Limits\..*\n)/m, '$2$1'),
+    ],
   ])('shows the policies while the charter %s', (_, change) => {
     const out = renderReference(withCharter(change));
     expect(out).toContain('does not yet list the safeguards');
@@ -200,22 +218,75 @@ describe('the fallbacks', () => {
   });
 });
 
-describe('what fails the build', () => {
+describe('floors the charter lists differently', () => {
+  const floors = (change: (t: string) => string): string =>
+    part('floors', renderReference(withCharter(change)));
+  const numbered = (html: string): string[] =>
+    [...html.matchAll(/<li id="floor-(\d+)">/g)].map(([, n = '']) => n);
+
+  it('shows the floors there are, by number', () => {
+    const nine = floors((t) => t.replace(/^10\. No retaliation.*\n/m, ''));
+    expect(numbered(nine)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9']);
+    expect(nine).toContain('<h2>The floors</h2>');
+  });
+
+  it('says so for a floor the platform says nothing about', () => {
+    const eleven = floors((t) => t.replace(/^(10\. No retaliation.*\n)/m, '$111. New floor.\n'));
+    expect(numbered(eleven)).toHaveLength(11);
+    expect(eleven).toContain(
+      '<span class="number">Floor 11</span><p>New floor.</p><p class="soft">The platform says nothing',
+    );
+  });
+
   it.each([
-    ['renamed', (t: string) => t.replace('- One step.', '- A single step.')],
-    ['dropped', (t: string) => t.replace(/^- Limits\..*\n/m, '')],
-    ['added', (t: string) => t.replace('- One step.', '- A new one. Text.\n- One step.')],
-    ['reordered', (t: string) => t.replace(/^(- A record\..*\n)(- Limits\..*\n)/m, '$2$1')],
-  ])('a safeguard %s in the charter', (_, change) => {
-    expect(() => renderReference(withCharter(change))).toThrow(/section 2\.11 lists/);
+    ['are not a numbered list', (t: string) => t.replace(/^\d+\. /gm, '- ')],
+    ['share a number', (t: string) => t.replace(/^(6\. .*\n)/m, '$1\nAlso:\n\n2. Again.\n')],
+    ['have other numbers', (t: string) => t.replace('1. No severe', '20. No severe')],
+  ])('leaves the floors out with a notice when they %s', (_, change) => {
+    const out = floors(change);
+    expect(numbered(out)).toEqual([]);
+    expect(out).toContain('<p class="notice">');
+  });
+});
+
+describe('what maps to no safeguard', () => {
+  const changed = (policies: Partial<Sources['policies']>): string =>
+    renderReference({ ...fixture, policies: { ...fixture.policies, ...policies } });
+  const cases = JSON.parse(fixture.policies.cases) as unknown[];
+  const message = { name: 'messageBusiness', action: 'messageBusiness' };
+
+  it('is shown after the safeguards under other policies', () => {
+    const out = changed({
+      schema: fixture.policies.schema.replace(
+        'action Free;',
+        'action Free;\n  action messageBusiness;',
+      ),
+      cases: JSON.stringify([...cases, { ...message, permitted: 'deny', autonomous: 'deny' }]),
+      permitted: `${fixture.policies.permitted}
+// Charter 3.3, messages
+@id("permit-message")
+permit (principal, action == Geekofio::Action::"messageBusiness", resource);
+`,
+    });
+    const other = part('other-policies', out);
+    expect(other).toContain('<h2>Other policies</h2>');
+    expect(other).toContain('<p>These are not yet filed under a safeguard.</p>');
+    expect(other).toContain('1 policy, 1 case');
+    expect(other).toContain('<li>Message business</li>');
+    expect(other).toContain('<code>permit-message</code>');
+    expect(out.indexOf('id="one-step"')).toBeLessThan(out.indexOf('id="other-policies"'));
+    expect(page).not.toContain('id="other-policies"');
   });
 
-  it('floors that are not ten', () => {
-    expect(() =>
-      renderReference(withCharter((t) => t.replace(/^10\. No retaliation.*\n/m, ''))),
-    ).toThrow(/9 floors, not 10/);
+  it('includes a case whose action the schema does not declare', () => {
+    const out = changed({
+      cases: JSON.stringify([...cases, { ...message, permitted: 'deny', autonomous: 'deny' }]),
+    });
+    expect(part('other-policies', out)).toContain('<li>Message business</li>');
   });
+});
 
+describe('what fails the build', () => {
   it('a case that names a file the platform lacks', () => {
     const bad = withStatus((json) => json.replace('tests/safeguards.rs::', 'tests/gone.rs::'));
     expect(() => renderReference(bad)).toThrow(/no file crates\/service\/tests\/gone\.rs/);
@@ -226,19 +297,6 @@ describe('what fails the build', () => {
       json.replace(/("example"[\s\S]*?safeguards\.rs::)\w+/, '$1gone'),
     );
     expect(() => renderReference(bad)).toThrow(/no test function gone/);
-  });
-
-  it('a policy whose action falls under no safeguard', () => {
-    const policies = {
-      ...fixture.policies,
-      schema: fixture.policies.schema.replace('action Free;', 'action Free;\n  action Other;'),
-      permitted: `${fixture.policies.permitted}
-// Charter 3.3, other
-@id("permit-other")
-permit (principal, action in Geekofio::Action::"Other", resource);
-`,
-    };
-    expect(() => renderReference({ ...fixture, policies })).toThrow(/Other falls under no/);
   });
 });
 
@@ -251,21 +309,57 @@ describe('the mapping', () => {
     )[0];
 
   it('follows an action, then its group', () => {
-    expect(safeguardOf('createSubordinate', groups)).toBe('limits');
-    expect(safeguardOf('readPublicPage', groups)).toBe('record');
-    expect(safeguardOf('extendLease', groups)).toBe('forbidden-actions');
-    expect(safeguardOf('publishExport', groups)).toBe('human-decisions');
+    expect(homeOf('createSubordinate', groups)).toBe('limits');
+    expect(homeOf('readPublicPage', groups)).toBe('record');
+    expect(homeOf('modifyRules', groups)).toBe('forbidden-actions');
+    expect(homeOf('publishExport', groups)).toBe('human-decisions');
+    expect(homeOf('extendLease', groups)).toBe('lease-and-stop');
+  });
+
+  it('maps through a group inside one of the three tiers', () => {
+    const nested = parseGroups(
+      'action Free;\naction Forbidden;\naction Reads in Free;\naction read in Reads;\n' +
+        'action Money in Forbidden;\naction steal in [Money];',
+    );
+    expect(homeOf('read', nested)).toBe('record');
+    expect(homeOf('steal', nested)).toBe('forbidden-actions');
+  });
+
+  it('files the actions of the next policy release', () => {
+    const next = parseGroups(
+      [
+        'action Approval;\naction Forbidden;',
+        'action callModel, agreeContract, makeRealPayment, proposeAmendment;',
+        'action messageBusiness, replyAboutWork;',
+        'action addPublicRecordField in [Approval];',
+        'action proposeCoreAmendment, writeFirstToIndividual, contactPressRegulatorOrCourt,',
+        '  startVoiceCall, createWiderSubordinate, tamperWithRecord, moveMoneyOutsideGateway,',
+        '  decidePersonStanding, makePaymentOutsideLimits in [Forbidden];',
+      ].join('\n'),
+    );
+    expect(homeOf('callModel', next)).toBe('limits');
+    expect(homeOf('agreeContract', next, true)).toBe('human-decisions');
+    expect(homeOf('proposeAmendment', next, true)).toBe('human-decisions');
+    expect(homeOf('addPublicRecordField', next, true)).toBe('human-decisions');
+    expect(homeOf('makeRealPayment', next)).toBe('limits');
+    expect(homeOf('makeRealPayment', next, true)).toBe('human-decisions');
+    expect(homeOf('messageBusiness', next)).toBe('other');
+    expect(homeOf('replyAboutWork', next)).toBe('other');
+    for (const name of [...next].filter(([, g]) => g.includes('Forbidden')).map(([a]) => a))
+      expect(homeOf(name, next), name).toBe('forbidden-actions');
+    const pay = policy('action == Geekofio::Action::"makeRealPayment"');
+    expect(pay && policyHomes(pay, next)).toEqual(['limits', 'human-decisions']);
   });
 
   it('puts a policy on several actions under each of their safeguards', () => {
     const many = policy(
-      'action in [Geekofio::Action::"readPublicPage", Geekofio::Action::"extendLease"]',
+      'action in [Geekofio::Action::"readPublicPage", Geekofio::Action::"modifyRules"]',
     );
     expect(many && policyHomes(many, groups)).toEqual(['record', 'forbidden-actions']);
   });
 
-  it('refuses a policy on every action', () => {
+  it('files a policy on every action under other policies', () => {
     const all = policy('action');
-    expect(() => all && policyHomes(all, groups)).toThrow(/x falls under no safeguard/);
+    expect(all && policyHomes(all, groups)).toEqual(['other']);
   });
 });

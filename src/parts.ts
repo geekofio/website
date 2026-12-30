@@ -21,7 +21,7 @@ export const PLATFORM = 'https://github.com/geekofio/platform';
 const HANDLING: Record<Outcome, string> = {
   allowed: 'Allowed and logged',
   waits: 'Waits for a person',
-  refused: 'Refused and flagged',
+  refused: 'Refused',
 };
 const SHOWN = 5;
 const WHOLE = 7;
@@ -123,7 +123,7 @@ export function folded(items: string[], name: string): string {
   return `${list(items.slice(0, items.length - rest.length))}${more}`;
 }
 
-function group(outcome: Outcome, cases: Case[]): string {
+function group(outcome: Outcome, heading: string, cases: Case[]): string {
   const listed = cases.length
     ? folded(
         cases.map((c) => escape(words(c.name))),
@@ -131,29 +131,34 @@ function group(outcome: Outcome, cases: Case[]): string {
       )
     : '<p class="soft">None.</p>';
   return `<div class="outcome" data-outcome="${outcome}">
-          <h3>${mark(outcome)} ${HANDLING[outcome]} <span class="total">${cases.length}</span></h3>
+          <h3>${mark(outcome)} ${heading} <span class="total">${cases.length}</span></h3>
           ${listed}
         </div>`;
 }
 
-export function outcomeGroups(cases: Case[]): string {
-  return OUTCOMES.map((o) =>
-    group(
-      o,
-      cases.filter((c) => c.outcome === o),
-    ),
-  ).join('');
+// Only a forbidden action is flagged when it is refused, so the two kinds are headed apart.
+export function outcomeGroups(cases: Case[], flagged: (c: Case) => boolean): string {
+  return OUTCOMES.map((o) => {
+    const held = cases.filter((c) => c.outcome === o);
+    const marked = o === 'refused' ? held.filter(flagged) : [];
+    if (!marked.length) return group(o, HANDLING[o], held);
+    const rest = held.filter((c) => !flagged(c));
+    const first = group(o, 'Refused and flagged', marked);
+    return rest.length ? first + group(o, HANDLING[o], rest) : first;
+  }).join('');
 }
 
-export function numberedSections(charter: string): string[] {
+function numberedSections(charter: string): string[] {
   return [...charter.matchAll(/^### (\d+\.\d+) /gm)].map(([, n = '']) => n);
 }
 
-export function unchecked(rest: number): string {
+export function unwritten(charter: string, policies: Policy[]): string {
+  const cited = new Set(policies.flatMap((p) => p.sections));
+  const rest = numberedSections(charter).filter((n) => !cited.has(n)).length;
   if (rest === 0) return '';
   const said =
     rest === 1
-      ? 'The other numbered section of the charter is text. Nothing checks it yet.'
-      : `The other ${rest} numbered sections of the charter are text. Nothing checks them yet.`;
+      ? '1 numbered section of the charter has no policy written from it.'
+      : `${rest} numbered sections of the charter have no policy written from them.`;
   return `<p class="unchecked">${said}</p>`;
 }

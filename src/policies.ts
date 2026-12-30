@@ -61,12 +61,36 @@ export function parsePolicies(text: string, set: Policy['set']): Policy[] {
   return found;
 }
 
+const NAME = String.raw`(?:(?:\w+::)*(?:\w+|"[^"]*"))`;
+const NAMES = `${NAME}(?:\\s*,\\s*${NAME})*`;
+const DECLARED = new RegExp(
+  String.raw`(?<=^|[;{}]\s*)action\s+(${NAMES})(?:\s+in\s+(\[[^\]]*\]|${NAME}))?`,
+  'gm',
+);
+
+function names(list: string): string[] {
+  return [...list.matchAll(new RegExp(NAME, 'g'))].map(([found]) =>
+    (found.split('::').pop() ?? '').replaceAll('"', ''),
+  );
+}
+
 export function parseGroups(schema: string): Map<string, string[]> {
   const groups = new Map<string, string[]>();
-  for (const [, name = '', list] of schema.matchAll(/^\s*action (\w+)(?: in \[([^\]]*)\])?/gm))
-    groups.set(name, list ? list.split(',').map((g) => g.trim()) : []);
+  for (const [, declared = '', within = ''] of schema.replace(/\/\/.*$/gm, '').matchAll(DECLARED))
+    for (const name of names(declared)) groups.set(name, names(within));
   if (groups.size === 0) throw new Error('the schema declares no actions');
   return groups;
+}
+
+// An action followed by every group it is in, directly or through another group.
+export function lineage(action: string, groups: Map<string, string[]>): string[] {
+  const found = new Set([action]);
+  for (const name of found) for (const group of groups.get(name) ?? []) found.add(group);
+  return [...found];
+}
+
+export function flagged(action: string, groups: Map<string, string[]>): boolean {
+  return lineage(action, groups).includes('Forbidden');
 }
 
 // The policy that names an action decides its section; failing that, one that names its group.
@@ -74,12 +98,10 @@ export function sectionOf(
   action: string,
   policies: Policy[],
   groups: Map<string, string[]>,
-): string {
-  const own = groups.get(action);
-  if (!own) throw new Error(`action ${action} is not in the schema`);
-  for (const name of [action, ...own]) {
+): string | undefined {
+  for (const name of lineage(action, groups)) {
     const policy = policies.find((p) => p.source.includes(`Action::"${name}"`));
     if (policy?.sections[0]) return policy.sections[0];
   }
-  throw new Error(`no policy names action ${action}`);
+  return undefined;
 }
