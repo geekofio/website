@@ -193,9 +193,16 @@ function section(sources: Sources, safeguard: Safeguard, quoted: Quoted, filed: 
         ${quoted.measured ? findings(sources, safeguard) : `<p class="notice">${UNMEASURED}</p>`}
       </div>
       <aside>
-        ${filed}
+        ${quoted.measured ? '' : measuredAgainst(sources)}${filed}
       </aside>
     </section>`;
+}
+
+// Said where the page shows what was written against an older charter than the one it quotes.
+function measuredAgainst({ charterVersion, shownCharterVersion }: Sources): string {
+  return charterVersion === shownCharterVersion
+    ? ''
+    : `<p class="soft">Measured against charter ${charterVersion}.</p>`;
 }
 
 function tally({ cases, missing }: Safeguard): string {
@@ -255,17 +262,15 @@ function floorList(floors: Floor[], charter: string, measuredAgainst: string): s
         <p class="notice">This page cannot match the charter's floors to what the platform says about them, so it leaves them out. <a href="/charter">Read them in the charter</a>.</p>
       </div>
     </section>`;
+  // A note is evidence only for the words it was written against, in a list of the same length.
+  const same = texts.length === floors.length && then?.size === texts.length;
   const items = texts
     .map(([number, text]) => {
-      // A note is evidence only for the words it was written against, in a list of the same length.
-      const floor =
-        texts.length === floors.length && then?.get(number) === text
-          ? known.get(number)
-          : undefined;
+      const floor = same && then?.get(number) === text ? known.get(number) : undefined;
       const state = floor ? ` ${badge(CHECK[floor.status])}` : '';
       const note = floor
         ? plain(floor.note)
-        : texts.length === floors.length
+        : same
           ? "This floor's text has changed since the platform was last measured against it."
           : 'The list of floors has changed since the platform was last measured against it.';
       return `<li id="floor-${number}"><span class="number">Floor ${number}</span>${state}<p>${renderInline(text)}</p><p class="soft">${note}</p></li>`;
@@ -280,10 +285,11 @@ function floorList(floors: Floor[], charter: string, measuredAgainst: string): s
     </section>`;
 }
 
-function gapList(gaps: string[]): string {
+function gapList(sources: Sources, gaps: string[]): string {
   return `<section class="clause" id="gaps">
       <div class="text">
         <h2>Where the policies and the charter differ</h2>
+        ${measuredAgainst(sources)}
         <p>A policy is a rule written so that software can check it.</p>
         ${sentenceList(gaps, 'No difference is listed.')}
       </div>
@@ -323,7 +329,7 @@ export function renderSafeguards(
 
   return `<div class="intro">
       <h1>How the rules are enforced</h1>
-      <p>Agents, the software that finds and shares out work, are meant to act only through a gateway, a program that checks each request. Here are the charter's six safeguards and whether software holds each one today.</p>
+      <p>Agents, the software that finds and shares out work, are meant to act only through a gateway, a program that checks each request. Here are the charter's six safeguards and what is known about whether software holds each one.</p>
       <p class="soft">Built from ${shown} and ${platform}.${idle && ` ${idle}`}</p>
     </div>
     ${summary(status.safeguards, quoted)}
@@ -331,7 +337,7 @@ export function renderSafeguards(
     ${sections.join('\n')}
     ${otherPolicies(sources, ...under('other'), isFlagged, 'These are not yet filed under a safeguard.')}
     ${floorList(status.floors, sources.shownCharter, sources.charter)}
-    ${gapList(status.gaps)}
+    ${gapList(sources, status.gaps)}
     ${unwritten(
       sources,
       policies.map((p) => p.policy),

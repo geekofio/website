@@ -285,6 +285,20 @@ describe('floors the charter lists differently', () => {
   });
 });
 
+describe('a platform built against a charter with another number of floors', () => {
+  it.each([
+    ['nine', (t: string) => t.replace(/^10\. No retaliation.*\n/m, '')],
+    ['eleven', (t: string) => t.replace(/^(10\. No retaliation.*\n)/m, '$111. New floor.\n')],
+  ])('badges no floor when it lists %s', (_, change) => {
+    const out = renderReference({ ...fixture, charter: change(fixture.charter) });
+    const floors = part('floors', out);
+    expect(floors.match(/<li id="floor-/g)).toHaveLength(10);
+    expect(floors).not.toContain('class="status"');
+    expect(floors.match(/The list of floors has changed since/g)).toHaveLength(10);
+    expect(floors).not.toContain("This floor's text has changed");
+  });
+});
+
 describe('a safeguard the charter has reworded since the platform was measured', () => {
   const out = renderReference(
     withCharter((t) => t.replace('spending above a threshold', 'spending over a line')),
@@ -309,6 +323,15 @@ describe('a safeguard the charter has reworded since the platform was measured',
     expect(rows[2]).not.toContain('tally');
     expect(rows.filter((row) => row.includes('Not measured'))).toHaveLength(1);
     expect(part('limits', out)).toContain('Shown by');
+  });
+
+  it('names the charter measured against, under the gaps and beside that safeguard', () => {
+    const line = '<p class="soft">Measured against charter 0.2.1.</p>';
+    expect(part('gaps', out)).toContain(line);
+    expect(part('human-decisions', out).split('<aside>')[1]).toContain(line);
+    expect(part('limits', out)).not.toContain(line);
+    const current = renderReference({ ...fixture, charterVersion: '0.3.0' });
+    expect(current).not.toContain('Measured against charter');
   });
 
   it('takes the old layout when the platform was built without the list', () => {
