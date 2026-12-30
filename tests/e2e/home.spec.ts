@@ -98,6 +98,6 @@ test('the home page dates its status and leaves nothing unfilled', async ({ page
   await expect(main).not.toContainText(/lorem|\btodo\b|\btbd\b|coming soon|\{\{|\[[^\]]*\]/i);
   const html = await (await request.get('/')).text();
   expect(html.match(/<!--[\s\S]*?-->/g)).toEqual([
-    '<!-- Change the date only when the paragraph below has been reread. -->',
+    '<!-- Change the date only when the paragraphs below have been reread, with: no openings yet, nothing for sale yet, no money taken in or spent, none tried with paid work. -->',
   ]);
 });
