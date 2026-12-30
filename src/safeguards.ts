@@ -4,6 +4,7 @@ import { escape, renderInline } from './markdown.ts';
 import {
   CHARTER,
   PLATFORM,
+  charterHref,
   count,
   folded,
   mark,
@@ -23,6 +24,7 @@ import {
   type Outcome,
   type Policy,
 } from './policies.ts';
+import { newest } from './releases.ts';
 import {
   SAFEGUARD_IDS,
   testLine,
@@ -72,27 +74,23 @@ function bullets(charter: string): [lead: string, words: string][] {
   });
 }
 
-export interface Quoted {
-  sentence: string;
-  // Whether the platform was measured against these words.
-  measured: boolean;
-}
+export type Sentences = Record<SafeguardId, string>;
 
-// Nothing unless the shown charter lists exactly the six safeguards, in order.
-export function safeguardSentences(
-  shown: string,
-  measuredAgainst: string,
-): Record<SafeguardId, Quoted> | undefined {
-  const listed = bullets(shown);
+// Nothing unless the charter lists exactly the six safeguards, in order.
+export function safeguardSentences(charter: string): Sentences | undefined {
+  const listed = bullets(charter);
   const expected = SAFEGUARD_IDS.map((id) => LEADS[id]);
   if (listed.map(([lead]) => lead).join('; ') !== expected.join('; ')) return undefined;
-  const then = new Map(bullets(measuredAgainst));
   return Object.fromEntries(
-    SAFEGUARD_IDS.map((id, i) => {
-      const [lead = '', words = ''] = listed[i] ?? [];
-      return [id, { sentence: renderInline(words), measured: then.get(lead) === words }];
-    }),
-  ) as Record<SafeguardId, Quoted>;
+    SAFEGUARD_IDS.map((id, i) => [id, renderInline(listed[i]?.[1] ?? '')]),
+  ) as Sentences;
+}
+
+// Said only when the charter page shows a later release than the platform follows.
+function revised({ charterVersion: followed, shownCharterVersion: latest }: Sources): string {
+  const tags = [followed, latest].map((v) => ({ tag: `v${v}`, commit: '' }));
+  if (followed === latest || newest(tags).tag !== `v${latest}`) return '';
+  return '<p class="soft revised">The charter has been <a href="/charter">revised since</a>. The software has not adopted the newer text yet, and this page will change when it does.</p>';
 }
 
 // The floors by their numbers in the charter, or nothing when two share one.
@@ -158,8 +156,6 @@ export function otherPolicies(
     </section>`;
 }
 
-const UNMEASURED = 'The platform has not been measured against this wording yet.';
-
 // What the platform's status says of a safeguard: how far it is held, and by which tests.
 function findings(sources: Sources, safeguard: Safeguard): string {
   const { id } = safeguard;
@@ -182,27 +178,20 @@ function findings(sources: Sources, safeguard: Safeguard): string {
         </div>`;
 }
 
-function section(sources: Sources, safeguard: Safeguard, quoted: Quoted, filed: string): string {
+function section(sources: Sources, safeguard: Safeguard, sentence: string, filed: string): string {
   const { id } = safeguard;
-  const state = quoted.measured ? `\n        <p>${badge(STATE[safeguard.status])}</p>` : '';
   return `<section class="clause safeguard" id="${id}">
       <div class="text">
-        <h2>${LEADS[id]}</h2>${state}
-        <blockquote><p>${quoted.sentence}</p></blockquote>
-        <p class="read"><a href="/charter#2.11">Read section 2.11 in the charter</a></p>
-        ${quoted.measured ? findings(sources, safeguard) : `<p class="notice">${UNMEASURED}</p>`}
+        <h2>${LEADS[id]}</h2>
+        <p>${badge(STATE[safeguard.status])}</p>
+        <blockquote><p>${sentence}</p></blockquote>
+        <p class="read"><a href="${charterHref(sources, '2.11')}">Read section 2.11 in the charter</a></p>
+        ${findings(sources, safeguard)}
       </div>
       <aside>
-        ${quoted.measured ? '' : measuredAgainst(sources)}${filed}
+        ${filed}
       </aside>
     </section>`;
-}
-
-// Said where the page shows what was written against an older charter than the one it quotes.
-function measuredAgainst({ charterVersion, shownCharterVersion }: Sources): string {
-  return charterVersion === shownCharterVersion
-    ? ''
-    : `<p class="soft">Measured against charter ${charterVersion}.</p>`;
 }
 
 function tally({ cases, missing }: Safeguard): string {
@@ -214,12 +203,10 @@ function tally({ cases, missing }: Safeguard): string {
   return `${shown} · ${left}`;
 }
 
-function summary(safeguards: Safeguard[], quoted: Record<SafeguardId, Quoted>): string {
+function summary(safeguards: Safeguard[]): string {
   const rows = safeguards
     .map((s) => {
-      const said = quoted[s.id].measured
-        ? `${badge(STATE[s.status])} <span class="tally">${tally(s)}</span> <span class="line">${plain(s.summary)}</span>`
-        : `${badge({ said: 'Not measured', kind: 'none' })} <span class="line">${UNMEASURED}</span>`;
+      const said = `${badge(STATE[s.status])} <span class="tally">${tally(s)}</span> <span class="line">${plain(s.summary)}</span>`;
       return `<li><a href="#${s.id}"><span class="name">${LEADS[s.id]}</span> ${said}</a></li>`;
     })
     .join('');
@@ -251,35 +238,34 @@ function example(sources: Sources, { title, steps }: Status['example']): string 
 }
 
 // Each floor the charter lists, with what the platform says about the floor of that number.
-function floorList(floors: Floor[], charter: string, measuredAgainst: string): string {
-  const texts = [...(charterFloors(charter) ?? [])];
+function floorList(sources: Sources, floors: Floor[]): string {
+  const texts = [...(charterFloors(sources.charter) ?? [])];
   const known = new Map(floors.map((f) => [f.number, f]));
-  const then = charterFloors(measuredAgainst);
+  const href = charterHref(sources, '1.2');
   if (!texts.some(([number]) => known.has(number)))
     return `<section class="clause" id="floors">
       <div class="text">
         <h2>The floors</h2>
-        <p class="notice">This page cannot match the charter's floors to what the platform says about them, so it leaves them out. <a href="/charter">Read them in the charter</a>.</p>
+        <p class="notice">This page cannot match the charter's floors to what the platform says about them, so it leaves them out. <a href="${href}">Read them in the charter</a>.</p>
       </div>
     </section>`;
-  // A note is evidence only for the words it was written against, in a list of the same length.
-  const same = texts.length === floors.length && then?.size === texts.length;
+  // A note is matched by number, so it is shown only when both list the same floors.
+  const same = texts.length === floors.length && texts.every(([number]) => known.has(number));
+  const unmatched = same
+    ? ''
+    : `\n        <p class="notice">What the platform says about the floors does not match this list, so this page shows the floors without it.</p>`;
   const items = texts
     .map(([number, text]) => {
-      const floor = same && then?.get(number) === text ? known.get(number) : undefined;
+      const floor = same ? known.get(number) : undefined;
       const state = floor ? ` ${badge(CHECK[floor.status])}` : '';
-      const note = floor
-        ? plain(floor.note)
-        : same
-          ? "This floor's text has changed since the platform was last measured against it."
-          : 'The list of floors has changed since the platform was last measured against it.';
-      return `<li id="floor-${number}"><span class="number">Floor ${number}</span>${state}<p>${renderInline(text)}</p><p class="soft">${note}</p></li>`;
+      const note = floor ? `<p class="soft">${plain(floor.note)}</p>` : '';
+      return `<li id="floor-${number}"><span class="number">Floor ${number}</span>${state}<p>${renderInline(text)}</p>${note}</li>`;
     })
     .join('');
   return `<section class="clause" id="floors">
       <div class="text">
         <h2>${texts.length === 10 ? 'The ten floors' : 'The floors'}</h2>
-        <p>A floor is a rule that no other aim may override. Each is quoted from <a href="/charter#1.2">section 1.2 of the charter</a>.</p>
+        <p>A floor is a rule that no other aim may override. Each is quoted from <a href="${href}">section 1.2 of the charter</a>.</p>${unmatched}
         <ul class="floors">${items}</ul>
       </div>
     </section>`;
@@ -289,18 +275,13 @@ function gapList(sources: Sources, gaps: string[]): string {
   return `<section class="clause" id="gaps">
       <div class="text">
         <h2>Where the policies and the charter differ</h2>
-        ${measuredAgainst(sources)}
         <p>A policy is a rule written so that software can check it.</p>
         ${sentenceList(gaps, 'No difference is listed.')}
       </div>
     </section>`;
 }
 
-export function renderSafeguards(
-  sources: Sources,
-  status: Status,
-  quoted: Record<SafeguardId, Quoted>,
-): string {
+export function renderSafeguards(sources: Sources, status: Status, quoted: Sentences): string {
   const groups = parseGroups(sources.policies.schema);
   const isFlagged = (c: Case): boolean => flagged(c.action, groups);
   const policies = [
@@ -320,27 +301,25 @@ export function renderSafeguards(
   );
 
   const idle = running(sources.crates, 'No part of the platform runs as a program yet.');
-  const shown = `<a href="${CHARTER}/tree/v${sources.shownCharterVersion}">charter ${sources.shownCharterVersion}</a>`;
+  const followed = `<a href="${CHARTER}/tree/v${sources.charterVersion}">charter ${sources.charterVersion}</a>`;
   const platform = `<a href="${PLATFORM}/tree/v${sources.platformVersion}">platform ${sources.platformVersion}</a>`;
-  const enforced =
-    sources.charterVersion === sources.shownCharterVersion
-      ? ''
-      : ` The policies come from <a href="${CHARTER}/tree/v${sources.charterVersion}">charter ${sources.charterVersion}</a>, which this platform is built and measured against.`;
+  const builtFrom = `${platform}, which follows ${followed}`;
+  const later = revised(sources);
 
   return `<div class="intro">
       <h1>How the rules are enforced</h1>
       <p>Agents, the software that finds and shares out work, are meant to act only through a gateway, a program that checks each request. Here are the charter's six safeguards and what is known about whether software holds each one.</p>
-      <p class="soft">Built from ${shown} and ${platform}.${idle && ` ${idle}`}</p>
+      <p class="soft">Built from ${builtFrom}.${idle && ` ${idle}`}</p>${later && `\n      ${later}`}
     </div>
-    ${summary(status.safeguards, quoted)}
+    ${summary(status.safeguards)}
     ${example(sources, status.example)}
     ${sections.join('\n')}
     ${otherPolicies(sources, ...under('other'), isFlagged, 'These are not yet filed under a safeguard.')}
-    ${floorList(status.floors, sources.shownCharter, sources.charter)}
+    ${floorList(sources, status.floors)}
     ${gapList(sources, status.gaps)}
     ${unwritten(
       sources,
       policies.map((p) => p.policy),
     )}
-    <p class="soft stamp">This page is built from ${shown} and ${platform}.${enforced} The policies are licensed under the <a href="${CHARTER}/blob/v${sources.charterVersion}/policies/LICENSE">GNU Affero General Public License v3.0</a>.</p>`;
+    <p class="soft stamp">This page is built from ${builtFrom}. The policies are licensed under the <a href="${CHARTER}/blob/v${sources.charterVersion}/policies/LICENSE">GNU Affero General Public License v3.0</a>.</p>`;
 }

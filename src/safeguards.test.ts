@@ -1,23 +1,19 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseGroups, parsePolicies } from './policies';
+import { charterHref } from './parts';
 import { renderReference, type Sources } from './reference';
+import { safeguardSentences } from './safeguards';
 import { homeOf, policyHomes } from './filing';
 import { sources } from './sources';
+import { SAFEGUARD_IDS } from './status';
 
 const fixture = sources('tests/fixtures/sources');
 const page = renderReference(fixture);
 
 const part = (id: string, html = page): string =>
   html.split(new RegExp(`<section class="[^"]*" id="${id}">`))[1]?.split('</section>')[0] ?? '';
-const IDS = [
-  'lease-and-stop',
-  'forbidden-actions',
-  'human-decisions',
-  'record',
-  'limits',
-  'one-step',
-];
+const IDS = [...SAFEGUARD_IDS];
 
 const withStatus = (change: (json: string) => string): Sources => ({
   ...fixture,
@@ -25,8 +21,9 @@ const withStatus = (change: (json: string) => string): Sources => ({
 });
 const withCharter = (change: (text: string) => string): Sources => ({
   ...fixture,
-  shownCharter: change(fixture.shownCharter),
+  charter: change(fixture.charter),
 });
+const WITHOUT_LIST = /### 2\.11[\s\S]*?(?=## Layer 3)/;
 
 describe('the page by safeguard', () => {
   it('summarizes the six in order, each with its status in words and a link to it', () => {
@@ -43,12 +40,11 @@ describe('the page by safeguard', () => {
     for (const id of IDS) expect(part(id), id).toContain('<h2>');
   });
 
-  it('quotes each safeguard from the charter the site shows', () => {
-    expect(part('lease-and-stop')).toContain(
-      '<blockquote><p>Agents act only while a human has recently renewed a lease.',
-    );
-    expect(part('one-step')).toContain('permitting and doing are one step.</p></blockquote>');
-    expect(part('one-step')).toContain('href="/charter#2.11"');
+  it('quotes each safeguard from the charter the platform follows', () => {
+    const sentences = safeguardSentences(fixture.charter);
+    for (const id of IDS)
+      expect(part(id), id).toContain(`<blockquote><p>${sentences?.[id]}</p></blockquote>`);
+    expect(part('one-step')).toContain(`href="${charterHref(fixture, '2.11')}"`);
   });
 
   it('links each case to its test at the released tag, at its line', () => {
@@ -146,6 +142,13 @@ describe('the page by safeguard', () => {
     expect(renderReference({ ...fixture, crates: [] })).not.toContain('class="diagram"');
   });
 
+  it('leaves the diagram out once the service library says it another way', () => {
+    const crates = fixture.crates.map((c) => ({ ...c, lib: '//! Something else.\n' }));
+    const out = renderReference({ ...fixture, crates });
+    expect(out).toContain('class="safeguards"');
+    expect(out).not.toContain('class="diagram"');
+  });
+
   it('lists the ten floors with who checks each, and the gaps', () => {
     const floors = part('floors');
     expect(floors.match(/<li id="floor-\d+">/g)).toHaveLength(10);
@@ -165,12 +168,6 @@ describe('the page by safeguard', () => {
 
   it('says the agents are meant to act through the gateway', () => {
     expect(page).toContain('are meant to act only through a gateway');
-  });
-
-  it('names both charters when the platform is built against an older one', () => {
-    expect(page).toContain('/charter/tree/v0.3.0">charter 0.3.0</a>');
-    expect(page).toContain('/charter/tree/v0.2.1">charter 0.2.1</a>, which this platform');
-    expect(renderReference({ ...fixture, charterVersion: '0.3.0' })).not.toContain('built against');
   });
 
   it('escapes what the platform says and sets its code as code', () => {
@@ -198,10 +195,10 @@ describe('the fallbacks', () => {
   });
 
   it.each([
-    ['has no section 2.11', (t: string) => t.split('### 2.11')[0] ?? ''],
+    ['has no section 2.11', (t: string) => t.replace(WITHOUT_LIST, '')],
     [
       'numbers something else 2.11',
-      (t: string) => t.replace(/### 2\.11[\s\S]*?(?=## Layer 3)/, '### 2.11 Other\n\nText.\n\n'),
+      (t: string) => t.replace(WITHOUT_LIST, '### 2.11 Other\n\nText.\n\n'),
     ],
     ['renames a safeguard', (t: string) => t.replace('- One step.', '- A single step.')],
     ['drops a safeguard', (t: string) => t.replace(/^- Limits\..*\n/m, '')],
@@ -213,15 +210,16 @@ describe('the fallbacks', () => {
       'reorders the safeguards',
       (t: string) => t.replace(/^(- A record\..*\n)(- Limits\..*\n)/m, '$2$1'),
     ],
-  ])('shows the policies while the charter %s', (_, change) => {
+  ])('shows the policies while the charter followed %s', (_, change) => {
     const out = renderReference(withCharter(change));
     expect(out).toContain('does not list the safeguards');
     expect(out).not.toContain(UNPUBLISHED);
+    expect(out).not.toContain('class="safeguards"');
     expect(out).toContain('id="section-3.3"');
   });
 
   it('still refuses a broken status file while the charter lists no safeguards', () => {
-    const old = withCharter((t) => t.split('### 2.11')[0] ?? '');
+    const old = withCharter((t) => t.replace(WITHOUT_LIST, ''));
     expect(() => renderReference({ ...old, status: '{}' })).toThrow(/lacks "safeguards"/);
   });
 });
@@ -238,40 +236,24 @@ describe('floors the charter lists differently', () => {
     );
   const ALL = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'];
 
-  it('badges every floor while both charters word them alike', () => {
+  it('badges every floor of the list the platform follows, however it is worded', () => {
     expect(badged(floors((t) => t))).toEqual(ALL);
     expect(badged(floors((t) => t.replace('harm to people.', 'harm to\npeople.')))).toEqual(ALL);
+    expect(badged(floors((t) => t.replace('No agent alters', 'No agent widens')))).toEqual(ALL);
   });
 
   it.each([
-    ['drops the last floor', (t: string) => t.replace(/^10\. No retaliation.*\n/m, ''), 9],
-    ['removes a floor in the middle', (t: string) => t.replace(/^4\. No deception.*\n/m, ''), 9],
-    ['inserts a floor', (t: string) => t.replace(/^(4\. )/m, '4. New floor.\n$1'), 11],
-  ])('withholds every note when the charter %s', (_, change, listed) => {
+    ['nine', (t: string) => t.replace(/^10\. No retaliation.*\n/m, ''), 9],
+    ['one fewer in the middle', (t: string) => t.replace(/^4\. No deception.*\n/m, ''), 9],
+    ['eleven', (t: string) => t.replace(/^(4\. )/m, '4. New floor.\n$1'), 11],
+    ['ten under other numbers', (t: string) => t.replace('1. No severe', '2. No severe'), 10],
+  ])('shows the floors without the platform notes when it lists %s', (_, change, listed) => {
     const out = floors(change);
     expect(numbered(out)).toHaveLength(listed);
     expect(badged(out)).toEqual([]);
     expect(out).not.toContain('The gateway refuses an agent');
-    expect(out).toContain('The list of floors has changed since');
-    expect(out).toContain('<h2>The floors</h2>');
-  });
-
-  it.each([
-    [
-      'rewrites a floor',
-      (t: string) => t.replace('No agent alters its own constraints', 'No agent widens its limits'),
-      ['6'],
-    ],
-    [
-      'swaps two floors',
-      (t: string) => t.replace(/^6\. (.*)\n7\. (.*)\n/m, '6. $2\n7. $1\n'),
-      ['6', '7'],
-    ],
-  ])('withholds the note of each floor whose words changed when it %s', (_, change, changed) => {
-    const out = floors(change);
-    expect(badged(out)).toEqual(ALL.filter((n) => !changed.includes(n)));
-    expect(out).not.toContain('The gateway refuses an agent');
-    expect(out.match(/This floor's text has changed since/g)).toHaveLength(changed.length);
+    expect(out).not.toContain('class="soft"');
+    expect(out.match(/<p class="notice">/g)).toHaveLength(1);
   });
 
   it.each([
@@ -282,73 +264,6 @@ describe('floors the charter lists differently', () => {
     const out = floors(change);
     expect(numbered(out)).toEqual([]);
     expect(out).toContain('<p class="notice">');
-  });
-});
-
-describe('a platform built against a charter with another number of floors', () => {
-  it.each([
-    ['nine', (t: string) => t.replace(/^10\. No retaliation.*\n/m, '')],
-    ['eleven', (t: string) => t.replace(/^(10\. No retaliation.*\n)/m, '$111. New floor.\n')],
-  ])('badges no floor when it lists %s', (_, change) => {
-    const out = renderReference({ ...fixture, charter: change(fixture.charter) });
-    const floors = part('floors', out);
-    expect(floors.match(/<li id="floor-/g)).toHaveLength(10);
-    expect(floors).not.toContain('class="status"');
-    expect(floors.match(/The list of floors has changed since/g)).toHaveLength(10);
-    expect(floors).not.toContain("This floor's text has changed");
-  });
-});
-
-describe('a safeguard the charter has reworded since the platform was measured', () => {
-  const out = renderReference(
-    withCharter((t) => t.replace('spending above a threshold', 'spending over a line')),
-  );
-  const UNMEASURED = 'The platform has not been measured against this wording yet.';
-
-  it('shows the new words and none of what was measured', () => {
-    const section = part('human-decisions', out);
-    expect(section).toContain('spending over a line');
-    expect(section).toContain(`<p class="notice">${UNMEASURED}</p>`);
-    for (const claim of ['class="status"', 'Shown by', 'Not yet', 'What the software does'])
-      expect(section).not.toContain(claim);
-    expect(section).toContain('<details class="rules">');
-  });
-
-  it('says so in the summary, and leaves the others as measured', () => {
-    const rows = [...out.matchAll(/<li><a href="#[^"]+">(.*?)<\/a><\/li>/g)].map(
-      ([, row = '']) => row,
-    );
-    expect(rows[2]).toContain('Not measured');
-    expect(rows[2]).toContain(UNMEASURED);
-    expect(rows[2]).not.toContain('tally');
-    expect(rows.filter((row) => row.includes('Not measured'))).toHaveLength(1);
-    expect(part('limits', out)).toContain('Shown by');
-  });
-
-  it('names the charter measured against, under the gaps and beside that safeguard', () => {
-    const line = '<p class="soft">Measured against charter 0.2.1.</p>';
-    expect(part('gaps', out)).toContain(line);
-    expect(part('human-decisions', out).split('<aside>')[1]).toContain(line);
-    expect(part('limits', out)).not.toContain(line);
-    const current = renderReference({ ...fixture, charterVersion: '0.3.0' });
-    expect(current).not.toContain('Measured against charter');
-  });
-
-  it('takes the old layout when the platform was built without the list', () => {
-    const old = renderReference({
-      ...fixture,
-      charter: fixture.charter.replace(/### 2\.11[\s\S]*?(?=## Layer 3)/, ''),
-    });
-    expect(old).toContain('is built against a charter with no list of safeguards');
-    expect(old).toContain('id="section-3.3"');
-    expect(old).not.toContain('class="safeguards"');
-  });
-
-  it('leaves the diagram out once the service library says it another way', () => {
-    const crates = fixture.crates.map((c) => ({ ...c, lib: '//! Something else.\n' }));
-    const page = renderReference({ ...fixture, crates });
-    expect(page).toContain('class="safeguards"');
-    expect(page).not.toContain('class="diagram"');
   });
 });
 
