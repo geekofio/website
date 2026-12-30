@@ -20,6 +20,16 @@ export function header(page: Page): string {
     </header>`;
 }
 
+export function dated(now: Date): string {
+  const words = now.toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+  return `<time datetime="${now.toISOString().slice(0, 10)}">${words}</time>`;
+}
+
 export function footer(): string {
   return `<footer class="site">
       <nav aria-label="Contact and source">
