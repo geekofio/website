@@ -33,10 +33,11 @@ const html = `<!doctype html>
     font-size: 68px;
     font-weight: 500;
     line-height: 1.12;
+    text-wrap: balance;
   }
 </style>
 <div class="name">geekofio</div>
-<div class="line">Reliable livelihoods, from organizations run by software under rules people approve.</div>`;
+<div class="line">An organization in which software agents will find work and people will be paid to do it.</div>`;
 
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1200, height: 630 } });

@@ -27,9 +27,9 @@ async function fitsWidth(page: Page): Promise<void> {
 test('the home page says what geekofio is and leads to the charter', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-    'Reliable livelihoods, from organizations run by software under rules people approve.',
+    'An organization in which software agents will find work and people will be paid to do it.',
   );
-  await expect(page.getByRole('heading', { name: 'How it works' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Where it stands' })).toBeVisible();
   await fitsWidth(page);
   await shot(page, 'home');
   await page.getByRole('link', { name: 'Read the charter' }).click();
