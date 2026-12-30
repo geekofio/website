@@ -2,10 +2,12 @@ import { withoutComments } from './markdown.ts';
 import {
   CHARTER,
   PLATFORM,
+  builtFrom,
   charterHref,
   count,
   outcomeGroups,
   policyRows,
+  revised,
   sectionText,
   unwritten,
   type Sources,
@@ -105,11 +107,14 @@ function renderPolicies(sources: Sources, notice: string): string {
     numbers.length === 1
       ? '1 section of the charter is written as policies, so that software can check each thing an agent asks to do. It is shown here with the cases that test it.'
       : `${numbers.length} sections of the charter are written as policies, so that software can check each thing an agent asks to do. Each is shown here with the cases that test it.`;
+  const later = revised(sources);
+  const since =
+    later && `\n      <p class="soft">Built from ${builtFrom(sources)}.</p>\n      ${later}`;
   return `<div class="intro">
       <h1>How the rules are enforced</h1>
       <p class="notice">${notice}</p>
       <p>${written} The policies come in two sets: what may happen at all, and what may happen without a person.</p>
-      ${libraries(sources.crates, sources.platformVersion)}
+      ${libraries(sources.crates, sources.platformVersion)}${since}
     </div>
     ${clauses.join('\n')}
     ${decision(sources.crates, sources.platformVersion)}

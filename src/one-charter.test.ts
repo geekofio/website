@@ -39,8 +39,56 @@ describe('one charter on the enforcement page', () => {
     expect(links(said)).toEqual(['/charter']);
     expect(out.indexOf(said)).toBeLessThan(out.indexOf('</div>'));
     expect(renderReference(level)).not.toMatch(SENTENCE);
-    const held = { ...fixture, shownCharterVersion: '0.0.1' };
-    expect(renderReference(held)).not.toMatch(SENTENCE);
+    const behind = { ...fixture, shownCharterVersion: '0.0.1' };
+    expect(renderReference(behind)).not.toMatch(SENTENCE);
+  });
+
+  it('promises no change while sources.json holds the platform at a release', () => {
+    const held = sources('tests/fixtures/sources', { platform: 'v0.3.0' });
+    const latest = sources('tests/fixtures/sources', { platform: 'latest' });
+    expect([held.platformHeld, latest.platformHeld, fixture.platformHeld]).toEqual([
+      true,
+      false,
+      false,
+    ]);
+    const said = (given: Sources): string =>
+      read(SENTENCE.exec(renderReference({ ...given, shownCharterVersion: '99.0.0' }))?.[0] ?? '');
+    expect(said(held)).toBe(
+      'The charter has been revised since. This version of the software follows the earlier text.',
+    );
+    expect(said(latest)).toContain('this page will change when it does');
+    expect(renderReference({ ...level, platformHeld: true })).not.toMatch(SENTENCE);
+  });
+
+  it.each([
+    ['publishes no status', { status: undefined }],
+    ['follows a charter without the list', { charter: fixture.charter.replace(/^- One.*\n/m, '') }],
+  ])('says the charter is revised while the platform %s', (_, change) => {
+    const out = renderReference({ ...older, ...change });
+    expect(out).not.toContain('class="safeguards"');
+    expect(out).toMatch(SENTENCE);
+    expect(read(out)).toContain(
+      `Built from platform ${older.platformVersion}, which follows charter ${older.charterVersion}.`,
+    );
+    expect(renderReference({ ...level, ...change })).not.toMatch(SENTENCE);
+  });
+
+  it.each([
+    ['trailing spaces', '   '],
+    ['a closing sequence', ' ###'],
+    ['a closing sequence and spaces', ' ###  '],
+    ['a comment after it', ' <!-- note -->'],
+  ])('anchors a heading with %s by its words alone', (_, tail) => {
+    const charter = fixture.charter.replace('### 2.11 Safeguards', `### 2.11 Safeguards${tail}`);
+    const out = renderReference({
+      ...older,
+      charter,
+      shownCharter: charter.replace('A lease and a stop.', 'A lease, and a stop.'),
+    });
+    expect(links(out).filter((href) => href.includes('#211'))).toContain(
+      `https://github.com/geekofio/charter/blob/v${older.charterVersion}/CHARTER.md#211-safeguards`,
+    );
+    expect(links(out).filter((href) => /CHARTER\.md#.*-$/.test(href))).toEqual([]);
   });
 
   it('compares versions by number, not as words', () => {

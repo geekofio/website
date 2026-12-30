@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import type { Sources } from './reference.ts';
+import { wanted } from './releases.ts';
 
 function read(path: string): string {
   return readFileSync(path, 'utf8');
@@ -43,7 +44,11 @@ export function charterText(vendor = 'vendor'): string {
   return read(`${vendor}/charter/CHARTER.md`);
 }
 
-export function sources(vendor = 'vendor'): Sources {
+// sources.json says what was fetched into vendor/, and nothing about any other tree.
+export function sources(
+  vendor = 'vendor',
+  config: unknown = vendor === 'vendor' ? JSON.parse(read('sources.json')) : undefined,
+): Sources {
   const PLATFORM = `${vendor}/platform`;
   // The enforcement page shows the charter the pinned platform is built against.
   const ENFORCED = `${PLATFORM}/charter`;
@@ -68,6 +73,7 @@ export function sources(vendor = 'vendor'): Sources {
     charterVersion: version(ENFORCED),
     shownCharterVersion: version(`${vendor}/charter`),
     platformVersion: version(PLATFORM),
+    platformHeld: config !== undefined && wanted(config, 'platform') !== 'latest',
     status: platformFile('conformance/status.json'),
     platformFile,
     policies: {

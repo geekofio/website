@@ -4,12 +4,14 @@ import { escape, renderInline } from './markdown.ts';
 import {
   CHARTER,
   PLATFORM,
+  builtFrom,
   charterHref,
   count,
   folded,
   mark,
   outcomeGroups,
   policyRows,
+  revised,
   sectionSource,
   unwritten,
   type Sources,
@@ -24,7 +26,6 @@ import {
   type Outcome,
   type Policy,
 } from './policies.ts';
-import { newest } from './releases.ts';
 import {
   SAFEGUARD_IDS,
   testLine,
@@ -84,13 +85,6 @@ export function safeguardSentences(charter: string): Sentences | undefined {
   return Object.fromEntries(
     SAFEGUARD_IDS.map((id, i) => [id, renderInline(listed[i]?.[1] ?? '')]),
   ) as Sentences;
-}
-
-// Said only when the charter page shows a later release than the platform follows.
-function revised({ charterVersion: followed, shownCharterVersion: latest }: Sources): string {
-  const tags = [followed, latest].map((v) => ({ tag: `v${v}`, commit: '' }));
-  if (followed === latest || newest(tags).tag !== `v${latest}`) return '';
-  return '<p class="soft revised">The charter has been <a href="/charter">revised since</a>. The software has not adopted the newer text yet, and this page will change when it does.</p>';
 }
 
 // The floors by their numbers in the charter, or nothing when two share one.
@@ -301,15 +295,13 @@ export function renderSafeguards(sources: Sources, status: Status, quoted: Sente
   );
 
   const idle = running(sources.crates, 'No part of the platform runs as a program yet.');
-  const followed = `<a href="${CHARTER}/tree/v${sources.charterVersion}">charter ${sources.charterVersion}</a>`;
-  const platform = `<a href="${PLATFORM}/tree/v${sources.platformVersion}">platform ${sources.platformVersion}</a>`;
-  const builtFrom = `${platform}, which follows ${followed}`;
+  const from = builtFrom(sources);
   const later = revised(sources);
 
   return `<div class="intro">
       <h1>How the rules are enforced</h1>
       <p>Agents, the software that finds and shares out work, are meant to act only through a gateway, a program that checks each request. Here are the charter's six safeguards and what is known about whether software holds each one.</p>
-      <p class="soft">Built from ${builtFrom}.${idle && ` ${idle}`}</p>${later && `\n      ${later}`}
+      <p class="soft">Built from ${from}.${idle && ` ${idle}`}</p>${later && `\n      ${later}`}
     </div>
     ${summary(status.safeguards)}
     ${example(sources, status.example)}
@@ -321,5 +313,5 @@ export function renderSafeguards(sources: Sources, status: Status, quoted: Sente
       sources,
       policies.map((p) => p.policy),
     )}
-    <p class="soft stamp">This page is built from ${builtFrom}. The policies are licensed under the <a href="${CHARTER}/blob/v${sources.charterVersion}/policies/LICENSE">GNU Affero General Public License v3.0</a>.</p>`;
+    <p class="soft stamp">This page is built from ${from}. The policies are licensed under the <a href="${CHARTER}/blob/v${sources.charterVersion}/policies/LICENSE">GNU Affero General Public License v3.0</a>.</p>`;
 }

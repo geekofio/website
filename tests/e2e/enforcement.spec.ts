@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { renderReference, type Sources } from '../../src/reference.ts';
 import { sources } from '../../src/sources.ts';
-import { rebuilt, shot, fitsWidth } from './helpers.ts';
+import { CHARTER_ON_GITHUB, rebuilt, shot, fitsWidth } from './helpers.ts';
 
 const fixture = sources('tests/fixtures/sources');
 const IDS = [
@@ -179,6 +179,16 @@ test('the folded policies open from the keyboard', async ({ page }) => {
   await expect(rules.locator('details.policies > summary')).toBeFocused();
 });
 
+test('a section number opens GitHub where the newest charter words it differently', async ({
+  page,
+}) => {
+  const shownCharter = fixture.shownCharter.replace('may create, fund', 'may make, fund');
+  expect(shownCharter).not.toBe(fixture.shownCharter);
+  await open(page, { ...fixture, status: undefined, shownCharter });
+  const number = page.locator('section.clause[id^="section-"] a.num').first();
+  await expect(number).toHaveAttribute('href', CHARTER_ON_GITHUB);
+});
+
 const FALLBACKS: [string, Sources, string][] = [
   ['no-status', { ...fixture, status: undefined }, 'does not yet publish what it enforces'],
   [
@@ -194,6 +204,7 @@ for (const [name, given, said] of FALLBACKS)
     await open(page, given);
     await expect(page.locator('.notice')).toContainText(said);
     await expect(page.locator('.notice')).toBeInViewport();
+    await expect(page.locator('.intro .revised a')).toHaveAttribute('href', '/charter');
     await expect(page.locator('section.clause[id^="section-"]')).toHaveCount(3);
     await fitsWidth(page);
     await shot(page, `fallback-${name}-375`);

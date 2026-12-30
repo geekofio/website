@@ -1,6 +1,7 @@
 import { escape, renderBody } from './markdown.ts';
 import type { Crate } from './platform.ts';
 import { OUTCOMES, type Case, type Outcome, type Policy, type PolicyFiles } from './policies.ts';
+import { newest } from './releases.ts';
 
 export interface Sources {
   charter: string;
@@ -8,6 +9,8 @@ export interface Sources {
   charterVersion: string;
   shownCharterVersion: string;
   platformVersion: string;
+  // Whether sources.json holds the platform at a release rather than the latest.
+  platformHeld?: boolean;
   policies: PolicyFiles;
   crates: Crate[];
   // The platform's conformance/status.json, which not every release has.
@@ -76,9 +79,29 @@ export function charterHref(sources: Sources, number: string): string {
   if (here !== undefined && here === sectionSource(sources.shownCharter, number))
     return `/charter#${number}`;
   // GitHub names a heading's anchor by its words, lowercased, without punctuation.
-  const heading = here?.split('\n')[0]?.replace(/^### /, '').toLowerCase();
+  const heading = here
+    ?.split('\n')[0]
+    ?.replace(/^### |[\s#]+$/g, '')
+    .toLowerCase();
   const anchor = heading?.replace(/[^\p{L}\p{N} _-]/gu, '').replaceAll(' ', '-');
   return `${CHARTER}/blob/v${sources.charterVersion}/CHARTER.md${anchor ? `#${anchor}` : ''}`;
+}
+
+export function builtFrom(sources: Sources): string {
+  const platform = `<a href="${PLATFORM}/tree/v${sources.platformVersion}">platform ${sources.platformVersion}</a>`;
+  return `${platform}, which follows <a href="${CHARTER}/tree/v${sources.charterVersion}">charter ${sources.charterVersion}</a>`;
+}
+
+// Said only when the charter page shows a later release than the platform follows.
+export function revised(sources: Sources): string {
+  const { charterVersion: followed, shownCharterVersion: latest } = sources;
+  const tags = [followed, latest].map((v) => ({ tag: `v${v}`, commit: '' }));
+  if (followed === latest || newest(tags).tag !== `v${latest}`) return '';
+  // A held platform may be older than one that has adopted the newer text.
+  const state = sources.platformHeld
+    ? 'This version of the software follows the earlier text.'
+    : 'The software has not adopted the newer text yet, and this page will change when it does.';
+  return `<p class="soft revised">The charter has been <a href="/charter">revised since</a>. ${state}</p>`;
 }
 
 export function sectionText(charter: string, number: string): { title: string; html: string } {
