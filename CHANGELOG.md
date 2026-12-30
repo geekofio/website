@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.2](https://github.com/geekofio/website/compare/v0.4.1...v0.4.2) (2026-12-30)
+
+
+### Bug Fixes
+
+* bring the home page's account of where things stand up to date ([#27](https://github.com/geekofio/website/issues/27)) ([22dc493](https://github.com/geekofio/website/commit/22dc49383bfcc167c2010731e0372804a77f5c45))
+
 ## [0.4.1](https://github.com/geekofio/website/compare/v0.4.0...v0.4.1) (2026-12-30)
 
 
