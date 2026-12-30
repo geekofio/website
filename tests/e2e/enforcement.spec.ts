@@ -69,6 +69,18 @@ test('the page by safeguard fits and reads at each width', async ({ page }, info
   await shot(page, 'safeguards-1280-open');
 });
 
+test('a page with nothing fully enforced fits and reads', async ({ page }, info) => {
+  test.skip(info.project.name === 'tablet', 'checked narrow and wide');
+  const width = WIDTHS[info.project.name] ?? 375;
+  if (info.project.name === 'desktop') await page.setViewportSize({ width, height: 800 });
+  const status = readFileSync('tests/fixtures/status-none-enforced.json', 'utf8');
+  await open(page, { ...fixture, status });
+  await expect(page.locator('.safeguards')).not.toContainText('Enforced and tested');
+  await tappable(page, '.shown a');
+  await fitsWidth(page);
+  await shot(page, `none-enforced-${width}`);
+});
+
 test('each row of the summary reaches its section', async ({ page }) => {
   await open(page, fixture);
   for (const id of IDS) {
