@@ -1,6 +1,6 @@
 # geekofio website
 
-The source of [geekofio.com](https://geekofio.com), the public site of [geekofio](https://github.com/geekofio): an open standard for organizations in which software agents find and coordinate work under rules that people approve.
+The source of [geekofio.com](https://geekofio.com), the public site of [geekofio](https://github.com/geekofio): an organization in which software agents will find work and people will be paid to do it.
 
 The site is three static pages: a home page, the charter, and an enforcement page. The charter and enforcement pages are built from the newest releases of [geekofio/charter](https://github.com/geekofio/charter) and [geekofio/platform](https://github.com/geekofio/platform), fetched into `vendor/` before each build.
 
