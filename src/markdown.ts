@@ -59,6 +59,10 @@ export const safe: RendererObject = {
 
 const plain = new Marked({ gfm: true, renderer: safe });
 
+export function renderInline(markdown: string): string {
+  return plain.parseInline(withoutComments(markdown), { async: false }) as string;
+}
+
 export function renderBody(markdown: string): string {
   return wrapTables(plain.parse(withoutComments(markdown), { async: false }) as string);
 }

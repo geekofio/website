@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { callPath, callSvg, type Crate } from './platform';
 
 function crate(name: string, doc = `//! Does ${name} things. More detail.`): Crate {
-  return { name, lib: `${doc}\n\n#![forbid(unsafe_code)]\n`, program: false };
+  return { name, lib: `${doc}\n\n#![forbid(unsafe_code)]\n`, program: false, serves: false };
 }
 
 const crates = [crate('gateway'), crate('audit'), crate('store'), crate('service'), crate('fetch')];
@@ -35,7 +35,14 @@ describe('callPath', () => {
     ]);
   });
 
-  it('refuses a service library that no longer says how a call is handled', () => {
-    expect(() => callPath(crates)).toThrow(/no longer says/);
+  it('leaves the path out once the service library says it another way', () => {
+    expect(callPath(crates)).toBeUndefined();
+  });
+});
+
+describe('a crate with no library', () => {
+  it('draws no path for a service that is only a program', () => {
+    const bare = { ...crate('service'), lib: undefined, program: true };
+    expect(callPath([bare])).toBeUndefined();
   });
 });

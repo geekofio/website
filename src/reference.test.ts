@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseCases, parsePolicies } from './policies';
 import { renderReference, type Sources } from './reference';
-import { isProgram, sources } from './sources';
+import { isGateway, isProgram, sources } from './sources';
 
 const charter = `# sample charter
 
@@ -90,18 +90,22 @@ const sample: Sources = {
   charter,
   shownCharter: charter,
   charterVersion: '1.2.3',
+  shownCharterVersion: '1.2.3',
   platformVersion: '4.5.6',
+  platformFile: () => undefined,
   policies: { permitted, autonomous, schema, cases: JSON.stringify(cases) },
   crates: [
     {
       name: 'gateway',
       lib: '//! Decides. More.\n',
       program: false,
+      serves: false,
     },
     {
       name: 'store',
       lib: '//! Keeps state.\n',
       program: false,
+      serves: false,
     },
   ],
 };
@@ -200,6 +204,25 @@ describe('renderReference', () => {
     expect(refused?.body).toMatch(/d="M2.8 9.2 9.2 2.8"\/><\/svg> Refused and flagged </);
   });
 
+  it('says flagged only for refusals of forbidden actions', () => {
+    const headings = (page: string, id: string): string[] =>
+      groups(part(id, page))
+        .filter((g) => g.outcome === 'refused')
+        .map((g) => `${/<\/svg> (.+?) <span/.exec(g.body)?.[1]} ${g.total}`);
+    expect(headings(html, '3.8')).toEqual(['Refused 1']);
+    const both = renderReference({
+      ...sample,
+      policies: {
+        ...sample.policies,
+        cases: JSON.stringify([
+          ...cases,
+          { name: 'too dear', action: 'readPage', permitted: 'deny', autonomous: 'deny' },
+        ]),
+      },
+    });
+    expect(headings(both, '3.3')).toEqual(['Refused and flagged 1', 'Refused 1']);
+  });
+
   it('lists every case exactly once, with counts that sum to them all', () => {
     const page = withCases(7);
     expect(listed(page).sort()).toEqual(
@@ -274,19 +297,17 @@ describe('renderReference', () => {
     expect(one).toContain('<p>1 section of the charter is written as policies');
   });
 
-  it('counts the numbered sections that nothing checks', () => {
-    expect(html).toContain(
-      'The other numbered section of the charter is text. Nothing checks it yet.',
-    );
+  it('counts the numbered sections no policy is written from', () => {
+    expect(html).toContain('1 numbered section of charter 1.2.3 has no policy written from it.');
     const longer = renderReference({
       ...sample,
       charter: `${charter}\n### 3.10 More\n\nText.\n\n### Thresholds\n\n<!--\n### 3.11 Draft\n-->\n\n### 4.1 Last\n`,
     });
     expect(longer).toContain(
-      'The other 3 numbered sections of the charter are text. Nothing checks them yet.',
+      '3 numbered sections of charter 1.2.3 have no policy written from them.',
     );
     const covered = renderReference({ ...sample, charter: charter.split('### 3.9')[0] ?? '' });
-    expect(covered).not.toContain('Nothing checks');
+    expect(covered).not.toContain('no policy written');
     const second = renderReference({
       ...sample,
       policies: {
@@ -294,7 +315,7 @@ describe('renderReference', () => {
         permitted: permitted.replace('// Charter 3.8,', '// Charter 3.8 and 3.9,'),
       },
     });
-    expect(second).not.toContain('Nothing checks');
+    expect(second).not.toContain('no policy written');
   });
 
   it('refuses a platform without libraries', () => {
@@ -311,6 +332,7 @@ describe('renderReference', () => {
           name: 'service',
           lib: '//! Serves. Every call an agent makes is checked, and then kept or dropped.\n',
           program: false,
+          serves: false,
         },
       ],
     });
@@ -397,9 +419,34 @@ describe('renderReference', () => {
     );
     const [first, ...rest] = sample.crates;
     if (!first) throw new Error('no crates');
-    const running = renderReference({ ...sample, crates: [{ ...first, program: true }, ...rest] });
+    const tool = renderReference({ ...sample, crates: [{ ...first, program: true }, ...rest] });
+    expect(tool).toContain(
+      'is 2 libraries. The gateway that agents would act through is not running yet.</p>',
+    );
+    const served = { ...first, program: true, serves: true };
+    const running = renderReference({ ...sample, crates: [served, ...rest] });
     expect(running).toContain('<p>Version 4.5.6 of the platform is 2 libraries.</p>');
-    expect(running).not.toContain('None of them is a program');
+  });
+
+  it("names the operator's tool as a program while the gateway is not one", () => {
+    const [first] = sample.crates;
+    if (!first) throw new Error('no crates');
+    const steward = { ...first, name: 'steward', program: true };
+    expect(renderReference({ ...sample, crates: [steward] })).toContain(
+      "The operator's tool is a program, and the gateway that agents would act through is not running yet.",
+    );
+  });
+
+  it('takes a program built on the gateway pipeline for the gateway', () => {
+    expect(isGateway('service', '[package]\n')).toBe(true);
+    const on = (table: string): string => `${table}\ngeekofio-service = { path = "../service" }\n`;
+    expect(isGateway('server', on('[dependencies]'))).toBe(true);
+    expect(isGateway('server', '[dependencies.geekofio-service]\npath = "../service"\n')).toBe(
+      true,
+    );
+    expect(isGateway('steward', `[dependencies]\nclap = "4"\n\n${on('[dev-dependencies]')}`)).toBe(
+      false,
+    );
   });
 
   it('orders sections by number, not as decimals', () => {
@@ -430,13 +477,17 @@ describe('renderReference', () => {
     );
   });
 
-  it('refuses a case whose action no policy covers', () => {
+  it('shows a case whose action no policy covers under other policies', () => {
     const stray = [
       ...cases,
       { name: 'stray', action: 'stray', permitted: 'deny', autonomous: 'deny' },
     ];
     const policies = { ...sample.policies, cases: JSON.stringify(stray) };
-    expect(() => renderReference({ ...sample, policies })).toThrow(/stray is not in the schema/);
+    const out = renderReference({ ...sample, policies });
+    const other = out.split('id="other-policies"')[1]?.split('</section>')[0] ?? '';
+    expect(other).toContain('<h2>Other policies</h2>');
+    expect(other).toContain('<li>Stray</li>');
+    expect(html).not.toContain('id="other-policies"');
   });
 });
 
@@ -474,12 +525,18 @@ describe('sources', () => {
     put('platform/crates/gateway/src/lib.rs', '//! Decides.\n');
     put('platform/crates/gateway/src/main.rs', '');
     put('platform/crates/README.md', 'not a crate');
+    put('platform/crates/server/Cargo.toml', manifest('geekofio-service = "1"'));
+    put('platform/crates/server/src/main.rs', '');
     const read = sources(vendor);
     expect(read.charter).toBe(enforced);
     expect(read.shownCharter).toBe(charter);
     expect([read.charterVersion, read.platformVersion]).toEqual(['6.0.0', '7.0.0']);
-    expect(read.crates.map((c) => [c.name, c.program])).toEqual([['gateway', true]]);
+    expect(read.crates.map((c) => [c.name, c.program, c.serves, c.lib !== undefined])).toEqual([
+      ['gateway', true, false, true],
+      ['server', true, true, false],
+    ]);
     const out = renderReference(read);
+    expect(out).toContain('the platform is 1 library.');
     expect(out).toContain('An agent may found subordinate agents.');
     expect(out).toContain('blob/v6.0.0/CHARTER.md">3.2</a>');
   });
@@ -490,6 +547,7 @@ describe('the fetched releases', () => {
   const page = renderReference(fetched);
 
   it('render with every case and every policy they hold', () => {
+    const rebuilt = page.includes('class="safeguards"');
     const held = parseCases(fetched.policies.cases);
     expect(listed(page)).toHaveLength(held.length);
     expect(groups(page).reduce((sum, g) => sum + g.total, 0)).toBe(held.length);
@@ -504,7 +562,7 @@ describe('the fetched releases', () => {
       ...parsePolicies(fetched.policies.autonomous, 'autonomous'),
     ])
       expect(page).toContain(`<code>${p.id}</code>`);
-    const n = fetched.crates.length;
-    expect(page).toContain(`is ${n} ${n === 1 ? 'library' : 'libraries'}.`);
+    const n = fetched.crates.filter((c) => c.lib !== undefined).length;
+    if (!rebuilt) expect(page).toContain(`is ${n} ${n === 1 ? 'library' : 'libraries'}.`);
   });
 });

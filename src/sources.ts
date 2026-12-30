@@ -23,6 +23,15 @@ export function isProgram(dir: string, manifest: string): boolean {
   );
 }
 
+export function isGateway(name: string, manifest: string): boolean {
+  const needs = /^\[dependencies\]$([\s\S]*?)(?=^\[|(?![\s\S]))/m.exec(manifest)?.[1] ?? '';
+  return (
+    name === 'service' ||
+    /\bgeekofio-service\b/.test(needs) ||
+    /^\[dependencies\.geekofio-service\]/m.test(manifest)
+  );
+}
+
 export function versions(vendor = 'vendor'): Record<string, string> {
   return {
     charter: version(`${vendor}/charter`),
@@ -43,17 +52,24 @@ export function sources(vendor = 'vendor'): Sources {
     .map(({ name }) => {
       const dir = `${PLATFORM}/crates/${name}`;
       const manifest = read(`${dir}/Cargo.toml`);
+      const program = isProgram(dir, manifest);
       return {
         name,
-        lib: read(`${dir}/src/lib.rs`),
-        program: isProgram(dir, manifest),
+        lib: existsSync(`${dir}/src/lib.rs`) ? read(`${dir}/src/lib.rs`) : undefined,
+        program,
+        serves: program && isGateway(name, manifest),
       };
     });
+  const platformFile = (path: string): string | undefined =>
+    existsSync(`${PLATFORM}/${path}`) ? read(`${PLATFORM}/${path}`) : undefined;
   return {
     charter: read(`${ENFORCED}/CHARTER.md`),
     shownCharter: charterText(vendor),
     charterVersion: version(ENFORCED),
+    shownCharterVersion: version(`${vendor}/charter`),
     platformVersion: version(PLATFORM),
+    status: platformFile('conformance/status.json'),
+    platformFile,
     policies: {
       permitted: read(`${ENFORCED}/policies/permitted.cedar`),
       autonomous: read(`${ENFORCED}/policies/autonomous.cedar`),
