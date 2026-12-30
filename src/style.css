@@ -569,6 +569,7 @@ figure {
 
 .safeguards .line {
   grid-column: 1 / -1;
+  margin-top: 0.3rem;
   color: var(--ink-soft);
   font-size: 1.05rem;
   line-height: 1.45;
