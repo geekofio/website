@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.1](https://github.com/geekofio/website/compare/v0.4.0...v0.4.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* show one charter version on the enforcement page ([#25](https://github.com/geekofio/website/issues/25)) ([9e91610](https://github.com/geekofio/website/commit/9e91610b57b9e51051589913bb64f5a7e2367b13))
+
 ## [0.4.0](https://github.com/geekofio/website/compare/v0.3.0...v0.4.0) (2026-12-30)
 
 
