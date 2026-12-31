@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.3](https://github.com/geekofio/website/compare/v0.4.2...v0.4.3) (2026-12-31)
+
+
+### Bug Fixes
+
+* **deps:** move ws to 8.23.4 ([#31](https://github.com/geekofio/website/issues/31)) ([db1460f](https://github.com/geekofio/website/commit/db1460fca76b2e119199a267efede042c816f0b0))
+* say the pilot is expected to last years ([#29](https://github.com/geekofio/website/issues/29)) ([4e406f0](https://github.com/geekofio/website/commit/4e406f08030c59aa0bf165c57cfa3cd172d78311))
+
 ## [0.4.2](https://github.com/geekofio/website/compare/v0.4.1...v0.4.2) (2026-12-30)
 
 
